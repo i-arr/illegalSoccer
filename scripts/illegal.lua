@@ -3975,25 +3975,18 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     pcall(GKTick, dt)
 end))
 
-local IS_WindowOk, IS_WindowResult = pcall(function()
-    return IS_Eazy:CreateWindow({
-        Name = "Illegal Soccer",
-        LogoUrl = "https://i.pinimg.com/736x/9b/72/aa/9b72aa8439f3671185507b674b76d0e5.jpg",
-        Size = UDim2.fromOffset(580, 460),
-        MinimizeKey = Enum.KeyCode.RightShift,
-        ConfigId = "IS_Hub_v3",
-        AutoLoad = true,
-        NotifyPosition = "BottomRight",
-        LoadingTitle = "Illegal Soccer",
-        LoadingSubtitle = "Starting Illegal Soccer...",
-        LoadingDuration = 0.35,
-    })
-end)
-if not IS_WindowOk then
-    warn("Illegal Soccer: failed to create the UI window: " .. tostring(IS_WindowResult))
-    return
-end
-IS_Window = IS_WindowResult
+IS_Window = IS_Eazy:CreateWindow({
+    Name = "Illegal Soccer",
+    LogoUrl = "https://i.pinimg.com/736x/9b/72/aa/9b72aa8439f3671185507b674b76d0e5.jpg",
+    Size = UDim2.fromOffset(580, 460),
+    MinimizeKey = Enum.KeyCode.RightShift,
+    ConfigId = "IS_Hub_v3",
+    AutoLoad = true,
+    NotifyPosition = "BottomRight",
+    LoadingTitle = "Illegal Soccer",
+    LoadingSubtitle = "Starting Illegal Soccer...",
+    LoadingDuration = 0.35,
+})
 
 if type(IS_Window) ~= "table" or type(IS_Window.AddTab) ~= "function" then
     warn("Illegal Soccer: the UI library returned an invalid window.")
