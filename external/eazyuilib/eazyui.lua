@@ -1642,7 +1642,7 @@ local function EZ_CreateLogo(parent, size, color)
     image.Parent = root
     local function repaint()
         local shade = color()
-        image.ImageColor3 = shade
+        image.ImageColor3 = Color3.new(1, 1, 1)
         for _, part in ipairs(bars) do part.BackgroundColor3 = shade end
     end
     repaint()
@@ -6550,7 +6550,7 @@ function EZ:CreateWindow(options)
             local columns = math.max(1, math.floor(math.max(1, usable.X - 20) / 70))
             local index = EZ_PreviousCount
             fab.Position = UDim2.new(0, 20 + (index % columns) * 70, 0.5, -30 + math.floor(index / columns) * 70)
-            fab.BackgroundColor3 = EZ_Theme.Accent
+            fab.BackgroundColor3 = EZ_Theme.Card
             fab.BorderSizePixel = 0
             fab.Active = true
             fab.Visible = false
@@ -6559,7 +6559,7 @@ function EZ:CreateWindow(options)
             if EZ_PreviousCount > 0 then task.defer(function() if fab.Parent then EZ_ClampToViewport(fab) end end) end
             EZ_AddStroke(fab, EZ_Theme.Border)
             EZ_AddRadius(fab, 30)
-            EZ_Paint(function() fab.BackgroundColor3 = EZ_Theme.Accent end)
+            EZ_Paint(function() fab.BackgroundColor3 = EZ_Theme.Card end)
 
             local fabBtn = Instance.new("TextButton")
             fabBtn.Size = UDim2.new(1, 0, 1, 0)
@@ -6572,9 +6572,11 @@ function EZ:CreateWindow(options)
             fabBtn.Active = true
             fabBtn.Parent = fab
             EZ_Paint(function() fabBtn.TextColor3 = EZ_Theme.Background end)
-            local fabLogo = EZ_CreateLogo(fabBtn, 36, function() return EZ_Theme.Background end)
+            local fabLogo = EZ_CreateLogo(fabBtn, 42, function() return EZ_Theme.Text end)
             fabLogo.AnchorPoint = Vector2.new(0.5, 0.5)
             fabLogo.Position = UDim2.fromScale(0.5, 0.5)
+            local fabLogoImage = fabLogo:FindFirstChild("EZ_LogoImage")
+            if fabLogoImage then EZ_AddRadius(fabLogoImage, 21) end
 
             local fabDidDrag = false
             fabBtn.Activated:Connect(function()
