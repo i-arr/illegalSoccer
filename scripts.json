@@ -14,7 +14,7 @@
       "lastUpdated": "2026-12-30",
       "available": true,
       "description": "Utility suite for Illegal Soccer. Infinite stamina, curved shots with manual priority and an optional near-goal range, Flick Shot that fakes one side and snaps to the opposite corner, goal ESP, instant auto dribble and a fully reworked Auto GK with barricade handling, emergency dives and redirect prediction.",
-      "loadstring": "loadstring(game:HttpGet('https://raw.githubusercontent.com/i-arr/illegalSoccer/refs/heads/main/scripts/illegal.lua'))()",
+      "loadstring": "loadstring(game:HttpGet('https://raw.githubusercontent.com/i-arr/illegalSoccer/main/scripts/illegal.lua'))()",
       "tags": [
         "Utility",
         "Combat",

@@ -1,25 +1,4 @@
-local IS_EazyUrl = "https://raw.githubusercontent.com/i-arr/illegalSoccer/refs/heads/main/external/eazyuilib/eazyui.lua"
-local IS_EazyFetchOk, IS_EazySource = pcall(function()
-    return game:HttpGet(IS_EazyUrl)
-end)
-if not IS_EazyFetchOk or type(IS_EazySource) ~= "string" or #IS_EazySource == 0 then
-    warn("Illegal Soccer: failed to download the UI library: " .. tostring(IS_EazySource))
-    return
-end
-if type(loadstring) ~= "function" then
-    warn("Illegal Soccer: this executor does not support loadstring.")
-    return
-end
-local IS_EazyChunk, IS_EazyCompileError = loadstring(IS_EazySource)
-if type(IS_EazyChunk) ~= "function" then
-    warn("Illegal Soccer: failed to compile the UI library: " .. tostring(IS_EazyCompileError))
-    return
-end
-local IS_EazyLoadOk, IS_Eazy = pcall(IS_EazyChunk)
-if not IS_EazyLoadOk or type(IS_Eazy) ~= "table" or type(IS_Eazy.CreateWindow) ~= "function" then
-    warn("Illegal Soccer: failed to initialize the UI library: " .. tostring(IS_Eazy))
-    return
-end
+local IS_Eazy = loadstring(game:HttpGet("https://raw.githubusercontent.com/i-arr/illegalSoccer/main/external/eazyuilib/eazyui.lua"))()
 local IS_Version = "1.3.1"
 local IS_UIVersion = IS_Eazy.Version
 
