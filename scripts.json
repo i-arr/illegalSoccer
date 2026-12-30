@@ -13,7 +13,7 @@
       "working": true,
       "lastUpdated": "2026-12-30",
       "available": true,
-      "description": "Utility suite for Illegal Soccer with goal-aware curved shots, predictive auto-intercept, Flick Shot, goalkeeper assists, hazard ESP, and English/Arabic interface options. Features are controlled with on-screen toggles.",
+      "description": "Utility suite for Illegal Soccer with goal-aware curved shots, predictive auto-intercept, Flick Shot, goalkeeper assists, and hazard ESP. Features are controlled with on-screen toggles.",
       "loadstring": "loadstring(game:HttpGet('https://i-arr.github.io/illegalSoccer/scripts/illegal.lua'))()",
       "tags": [
         "Utility",
@@ -35,13 +35,13 @@
         "Emergency Dive (Point-blank shots)",
         "Redirect & Deflection Prediction",
         "Rush carrier",
-        "English and Arabic UI",
+        "English UI",
         "On-screen feature toggles",
         "Anti-AFK",
         "Server Hop & Rejoin"
       ],
       "changelog": [
-        "v1.6.0: Added keeper-aware curved-shot aiming toward safe goal openings, Arabic UI language support, and consistent toggle state when a feature cannot be enabled. Removed keyboard shortcuts in favor of on-screen controls.",
+        "v1.6.0: Added keeper-aware curved-shot aiming toward safe goal openings and consistent toggle state when a feature cannot be enabled. Removed keyboard shortcuts in favor of on-screen controls and removed the Arabic locale for compatibility.",
         "v1.5.0: Rejected fake goalkeeper threats above or beside the goal, preserved dive assist in Silent GK mode, added distance-scaled keeper clear passes to teammates, and added placed barricades and map hazards to Hazard ESP.",
         "v1.3.1: Faster Eazy UI startup, consistent Illegal Soccer loading title and subtitle, and removed Hub branding from the panel.",
         "v1.3.0: Fixed Anti-Redirect, Far-Away Shot Overshoot and Walk-In Positioning. Stopped Auto GK diving on teammate backpasses. Fixed near-range up/down shot detection and vertical dive assist. Added anti-flying jump protection for jetpack, shotgun, bazooka, grapple and sledgehammer. Synced the shot solver with live movement and side-spin velocity. Fixed partial-charge and airborne downward-shot aim, and updated shot velocity arguments for the current game.",
