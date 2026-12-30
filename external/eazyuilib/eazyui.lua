@@ -1,10 +1,10 @@
 --[[
-    Eazy UI v0.9.105
+    Eazy UI v0.9.106
     Open-source Roblox GUI library with minimal dependencies.
 ]]
 
 local EZ = {}
-EZ.Version = "0.9.105"
+EZ.Version = "0.9.106"
 local EZ_Destroyed = false
 
 local TweenService = game:GetService("TweenService")
@@ -186,11 +186,71 @@ local EZ_Languages = {
         KeyChanged = "Tecla para minimizar: %s", ThemeChanged = "Tema cambiado a %s",
         KeyTimeout = "Se agotó el tiempo para validar la clave.",
     },
+    ar = {
+        Search = "بحث...", SearchTab = "بحث في هذا التبويب...", SearchAll = "بحث في جميع التبويبات...", SearchEmpty = "لم يتم العثور على نتائج.",
+        SearchScopeTab = "التبويب", SearchScopeAll = "الكل",
+        Navigation = "التنقل", ControlPanel = "لوحة التحكم",
+        AllTabs = "كل التبويبات", SearchTabs = "بحث في التبويبات...", NoTabs = "لم يتم العثور على تبويبات.",
+        Language = "اللغة", LanguageDesc = "تغيير لغة واجهة Eazy UI",
+        LanguageDetectedTitle = "تم اكتشاف اللغة",
+        LanguageDetectedMessage = "اكتشفنا أن لغة Roblox هي %s. هل تريد تغيير لغة الواجهة؟",
+        TranslateUI = "تغيير لغة الواجهة", KeepCurrent = "إبقاء اللغة الحالية",
+        InputPlaceholder = "اكتب هنا...", LogoutMessage = "تم تسجيل الخروج. أعد التشغيل لإدخال المفتاح مجددًا.",
+        ConfigUnregistered = "تم الاحتفاظ بـ %d من الإعدادات المحفوظة غير المسجلة.",
+        Loading = "جارٍ التحميل", PleaseWait = "يرجى الانتظار...",
+        JoinDiscord = "انضم إلى Discord",
+        DiscordSubtitle = "احصل على التحديثات والدعم والميزات الحصرية.\nانسخ رابط الدعوة أدناه للانضمام.",
+        EnterKey = "أدخل المفتاح", EnterKeySubtitle = "أدخل مفتاح الوصول للمتابعة",
+        EnterKeyPlaceholder = "اكتب المفتاح هنا...", Submit = "إرسال", Cancel = "إلغاء",
+        Validating = "جارٍ التحقق...", InvalidKey = "المفتاح غير صالح. حاول مرة أخرى.", AccessDenied = "تم رفض الوصول.",
+        Copied = "تم النسخ!", CopyLink = "نسخ الرابط", Skip = "تخطي", None = "لا شيء",
+        Configuration = "الإعدادات", Appearance = "المظهر",
+        AutoSave = "حفظ تلقائي", AutoSaveDesc = "حفظ الإعدادات تلقائيًا عند تغييرها",
+        ConfigName = "اسم الإعداد", ConfigNameDesc = "الاسم المستخدم عند حفظ إعداد جديد",
+        SaveConfig = "حفظ الإعداد", SaveConfigDesc = "حفظ الإعدادات والمظهر والاختصارات الحالية",
+        SavedConfigs = "الإعدادات المحفوظة", SavedConfigsDesc = "اختر إعدادًا لتحميله أو حذفه",
+        LoadConfig = "تحميل الإعداد", LoadConfigDesc = "تحميل الإعداد المحدد",
+        SetAutoload = "تعيين التحميل التلقائي", SetAutoloadDesc = "تحميل الإعداد المحدد عند بدء التشغيل",
+        ClearAutoload = "إلغاء التحميل التلقائي", ClearAutoloadDesc = "العودة إلى تحميل الإعداد الافتراضي",
+        DeleteConfig = "حذف الإعداد", DeleteConfigDesc = "حذف الإعداد المحدد",
+        ResetDefaults = "استعادة الافتراضي", ResetDefaultsDesc = "استعادة الإعدادات الافتراضية وحفظها",
+        MinimizeKey = "مفتاح التصغير", MinimizeKeyDesc = "المفتاح المستخدم لإخفاء النافذة أو إظهارها",
+        MinimizeMode = "طريقة التصغير", MinimizeModeDesc = "كيفية إخفاء النافذة عند تصغيرها",
+        Transparency = "شفافية النافذة", TransparencyDesc = "ضبط شفافية الواجهة (0-90%)",
+        Theme = "السمة", ThemeDesc = "تغيير سمة الواجهة",
+        Scale = "حجم الواجهة", ScaleDesc = "ضبط حجم الواجهة",
+        AccentColor = "لون التمييز", AccentColorDesc = "اختيار لون مخصص للعناصر البارزة",
+        ResetAccent = "استعادة لون التمييز", ResetAccentDesc = "استعادة لون السمة الحالية",
+        ReducedMotion = "تقليل الحركة", ReducedMotionDesc = "استخدام انتقالات أقصر وأبسط",
+        ConfirmDelete = "هل تريد حذف الإعداد '%s'؟ لا يمكن التراجع عن ذلك.",
+        ConfirmReset = "هل تريد استعادة الإعدادات الافتراضية لـ '%s'؟", Confirm = "تأكيد",
+        Save = "حفظ", Load = "تحميل", Set = "تعيين", Clear = "مسح", Delete = "حذف", Reset = "استعادة",
+        ConfigSaved = "تم حفظ الإعداد '%s'.", ConfigLoaded = "تم تحميل الإعداد '%s'.",
+        ConfigDeleted = "تم حذف الإعداد '%s'.", ConfigReset = "تمت استعادة الإعدادات الافتراضية وحفظها.",
+        ConfigFailed = "تعذر تنفيذ الإجراء على الإعداد: %s", AutoloadSet = "تم تعيين '%s' للتحميل التلقائي.",
+        ConfigSavedAutoloadFailed = "تم حفظ الإعداد '%s'، لكن تعذر تعيين التحميل التلقائي: %s",
+        ConfigDeletedAutoloadFailed = "تم حذف الإعداد، لكن تعذر إعادة ضبط التحميل التلقائي: %s",
+        LegacyConfigManual = "يجب حذف الملف القديم يدويًا: %s",
+        KeyChanged = "تم تعيين مفتاح التصغير إلى %s", ThemeChanged = "تم التبديل إلى سمة %s",
+        KeyTimeout = "انتهت مهلة التحقق من المفتاح.",
+    },
 }
-local EZ_LanguageNames = { en = "English", ["pt-BR"] = "Português (Brasil)", es = "Español" }
-local EZ_LanguageCodes = { ["English"] = "en", ["Português (Brasil)"] = "pt-BR", ["Español"] = "es" }
+local EZ_LanguageNames = { en = "English", ["pt-BR"] = "Português (Brasil)", es = "Español", ar = "العربية" }
+local EZ_LanguageCodes = { ["English"] = "en", ["Português (Brasil)"] = "pt-BR", ["Español"] = "es", ["العربية"] = "ar" }
 local EZ_TextPresets = {
     en = {},
+    ar = {
+        ["Tab"] = "تبويب", ["Button"] = "زر", ["Run"] = "تشغيل", ["Toggle"] = "تبديل",
+        ["Slider"] = "شريط تمرير", ["Range"] = "نطاق", ["Dropdown"] = "قائمة", ["Input"] = "إدخال",
+        ["Text Area"] = "مساحة نصية", ["Progress"] = "التقدم", ["Color"] = "اللون", ["Keybind"] = "اختصار",
+        ["Fade"] = "تلاشي", ["Shrink"] = "تصغير", ["Default"] = "افتراضي", ["Purple"] = "بنفسجي", ["None"] = "لا شيء",
+        ["Main"] = "الرئيسية", ["Settings"] = "الإعدادات", ["General"] = "عام", ["Home"] = "الرئيسية",
+        ["About"] = "حول", ["Information"] = "معلومات", ["Community"] = "المجتمع", ["Objective"] = "الهدف",
+        ["Local & Security"] = "التشغيل المحلي والأمان", ["Version Info"] = "معلومات الإصدار",
+        ["Player"] = "اللاعب", ["Movement"] = "الحركة", ["Combat"] = "القتال", ["Misc"] = "متفرقات",
+        ["Teleport"] = "انتقال", ["Credits"] = "الشكر", ["Configuration"] = "الإعدادات",
+        ["Appearance"] = "المظهر", ["Interface"] = "الواجهة", ["Server"] = "الخادم",
+    },
     ["pt-BR"] = {
         ["Tab"] = "Aba", ["Button"] = "Botão", ["Run"] = "Executar", ["Toggle"] = "Alternar",
         ["Slider"] = "Controle", ["Range"] = "Intervalo", ["Dropdown"] = "Lista", ["Input"] = "Entrada",
@@ -644,6 +704,7 @@ local EZ_TextPresets = {
 }
 local EZ_WordPresets = {
     en = {},
+    ar = {},
     ["pt-BR"] = {
         provide = "oferece", game = "jogo", games = "jogos", experience = "experiência", experiences = "experiências",
         casual = "casual", lightweight = "leve", undetectable = "indetectável", utility = "utilitário", utilities = "utilitários",
@@ -692,7 +753,7 @@ local EZ_ProtectedPhrases = {
     "Tap Simulator Reborn", "Lumber Tycoon 2", "Illegal Soccer", "Muscle Legends", "Cookie Factory",
     "Murder Mystery 2", "[FPS] Flick", "OP NINJA", "OctoHatch", "Eazy UI", "EazyUI", "Green Hub", "Juice Hub", "Kron Hub", "Free Land",
 }
-local EZ_CustomTexts = { en = {}, ["pt-BR"] = {}, es = {} }
+local EZ_CustomTexts = { en = {}, ["pt-BR"] = {}, es = {}, ar = {} }
 local EZ_TextBindings = {}
 local EZ_TextBindingsByOwner = {}
 local EZ_TextOwnerConnections = {}
@@ -704,6 +765,7 @@ local function EZ_ResolveLanguage(language)
     if code == "en" or code:match("^en%-") then return "en" end
     if code == "pt" or code:match("^pt%-") then return "pt-BR" end
     if code == "es" or code:match("^es%-") then return "es" end
+    if code == "ar" or code:match("^ar%-") then return "ar" end
     return nil
 end
 
@@ -957,7 +1019,7 @@ function EZ:GetLanguage()
 end
 
 function EZ:ListLanguages()
-    return { "en", "pt-BR", "es" }
+    return { "en", "pt-BR", "es", "ar" }
 end
 
 function EZ:Translate(text)
@@ -7644,10 +7706,17 @@ function EZ:CreateWindow(options)
                 end
                 EZ_Paint(renderTween, obj)
                 function obj:Set(state, silent)
+                    local previous = obj.Value
                     obj.Value = state and true or false
                     renderTween()
                     if not silent then
-                        if not obj.Disabled then EZ_SafeUserCall(cb, obj.Value) end
+                        if not obj.Disabled then
+                            local callbackOk, callbackResult = EZ_SafeUserCall(cb, obj.Value)
+                            if not callbackOk or callbackResult == false then
+                                obj.Value = previous
+                                renderTween()
+                            end
+                        end
                         if obj.Flag and EZ_Window.AutoSave then
                             EZ_Window.ConfigData[id] = { type = "toggle", value = obj.Value }
                             EZ_Window:_ScheduleSave(EZ_Window.CurrentConfig)
@@ -9566,7 +9635,7 @@ function EZ:CreateWindow(options)
             }), "ResetAccent", "ResetAccentDesc", "Reset")
             languageDropdown = localized(tab:AddDropdown({
                 Title = EZ_Locale.Language, Description = EZ_Locale.LanguageDesc,
-                Values = { "English", "Português (Brasil)", "Español" }, Default = EZ_LanguageNames[EZ_CurrentLanguage],
+                Values = { "English", "Português (Brasil)", "Español", "العربية" }, Default = EZ_LanguageNames[EZ_CurrentLanguage],
                 Callback = function(name)
                     local code = EZ_LanguageCodes[name]
                     if code and EZ:SetLanguage(code) then persistAppearance() end

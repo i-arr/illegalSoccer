@@ -1,6 +1,99 @@
 local IS_Eazy = loadstring(game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"))()
-local IS_Version = "1.5.0"
+local IS_Version = "1.6.0"
 local IS_UIVersion = IS_Eazy.Version
+local IS_ArabicTranslations = {
+    ["Main"] = "الرئيسية",
+    ["Striker"] = "المهاجم",
+    ["Goalkeeper"] = "حارس المرمى",
+    ["Server"] = "الخادم",
+    ["Settings"] = "الإعدادات",
+    ["Credits"] = "الشكر",
+    ["about"] = "حول",
+    ["information"] = "معلومات",
+    ["goal esp"] = "إظهار المرمى",
+    ["player"] = "اللاعب",
+    ["shooting"] = "التسديد",
+    ["dribble"] = "المراوغة",
+    ["flick shot"] = "التسديدة الخاطفة",
+    ["auto gk"] = "حارس مرمى تلقائي",
+    ["passing"] = "التمرير",
+    ["utility"] = "الأدوات",
+    ["server"] = "الخادم",
+    ["misc"] = "متفرقات",
+    ["credits"] = "الشكر",
+    ["Objective"] = "الهدف",
+    ["Local & Security"] = "التشغيل المحلي والأمان",
+    ["Version Info"] = "معلومات الإصدار",
+    ["Goal ESP"] = "إظهار المرمى",
+    ["Hazard ESP"] = "إظهار المخاطر",
+    ["Infinite Stamina"] = "تحمل لا نهائي",
+    ["Auto Intercept"] = "اعتراض تلقائي",
+    ["Curved shots"] = "التسديدات المنحنية",
+    ["Curve side"] = "جهة الانحناء",
+    ["Random side"] = "جهة عشوائية",
+    ["Random strength"] = "قوة عشوائية",
+    ["Curved only near goal"] = "الانحناء قرب المرمى فقط",
+    ["Auto Dribble"] = "مراوغة تلقائية",
+    ["Dribble cooldown"] = "مهلة المراوغة",
+    ["Flick Shot"] = "التسديدة الخاطفة",
+    ["Fake side"] = "جهة التمويه",
+    ["Random fake side"] = "جهة تمويه عشوائية",
+    ["Auto GK"] = "حارس مرمى تلقائي",
+    ["Silent GK Mode"] = "وضع الحارس الصامت",
+    ["Keeper Clear Assist"] = "مساعدة تشتيت الحارس",
+    ["Rush Carrier"] = "اندفاع نحو حامل الكرة",
+    ["Rush Range"] = "مدى الاندفاع",
+    ["Auto Position"] = "تمركز تلقائي",
+    ["Manual movement first"] = "أولوية الحركة اليدوية",
+    ["Anti-AFK"] = "منع الخمول",
+    ["Rejoin"] = "إعادة الانضمام",
+    ["Server Hop"] = "تغيير الخادم",
+    ["Unload"] = "إيقاف البرنامج",
+    ["Development"] = "التطوير",
+    ["Join"] = "انضمام",
+    ["Run"] = "تشغيل",
+    ["Right"] = "يمين",
+    ["Left"] = "يسار",
+    ["Goal range"] = "مدى المرمى",
+    ["How close to the goal curved shots start working"] = "المسافة التي يبدأ عندها انحناء التسديدات قرب المرمى.",
+    ["Only bends shots when you are close to the attacking goal"] = "يجعل التسديدات تنحني فقط عند الاقتراب من مرمى الخصم.",
+    ["Bends the ball at full strength when you shoot"] = "يجعل الكرة تنحني عند التسديد.",
+    ["Aims wide and bends the ball back into a safe goal opening, favoring the side opposite the keeper"] = "يوجه التسديدة خارج المرمى ثم يجعلها تنحني إلى فتحة آمنة، مع تفضيل الجهة المقابلة للحارس.",
+    ["Preferred side when no opposing keeper side is detected"] = "الجهة المفضلة عند تعذر تحديد جهة حارس الخصم.",
+    ["Randomizes the preferred side each shot if no keeper side is detected"] = "يختار جهة مفضلة عشوائية لكل تسديدة عند تعذر تحديد جهة الحارس.",
+    ["Changes the curve side every shot"] = "يغير جهة الانحناء في كل تسديدة.",
+    ["Varies the bend between half and full strength"] = "يغير قوة الانحناء بين النصف والكامل.",
+    ["Predicts an incoming free ball, jumps to intercept, then shoots toward the attacking goal"] = "يتنبأ بمسار الكرة الحرة القادمة، ويقفز لاعتراضها ثم يسدد نحو مرمى الخصم.",
+    ["Highlights the attacking goal the script detects. (thanks modded4mz)"] = "يحدد مرمى الخصم الذي اكتشفه البرنامج. (شكرًا modded4mz)",
+    ["Highlights placed barricades and tagged or named map hazards"] = "يحدد الحواجز الموضوعة ومخاطر الخريطة المعروفة.",
+    ["Unlimited sprint stamina"] = "تحمل ركض غير محدود.",
+    ["Dodges slide tackles and shots aimed at you"] = "يتفادى الانزلاقات والتسديدات الموجهة إليك.",
+    ["The game blocks Dribble for a few seconds after each use, so back to back threats can still land."] = "تمنع اللعبة المراوغة لبضع ثوانٍ بعد استخدامها، لذا قد تنجح الهجمات المتتابعة.",
+    ["Aims at one corner while you charge, then snaps to the other corner right before the kick"] = "يوجه إلى زاوية أثناء الشحن ثم يحول التسديدة إلى الزاوية الأخرى قبل الركل.",
+    ["Corner the body aims at while charging; the kick snaps to the opposite corner"] = "الزاوية التي يتجه إليها اللاعب أثناء الشحن؛ تنتقل الركلة إلى الزاوية المقابلة.",
+    ["Picks Left or Right at random for the body fake every charge (never 3 in a row)"] = "يختار اليمين أو اليسار عشوائيًا للتمويه في كل شحنة (دون تكرار ثلاث مرات متتالية).",
+    ["Plays goalkeeper for you: rushes the carrier, covers the angle, jumps and dives for shots"] = "يتولى حراسة المرمى: يندفع نحو حامل الكرة ويغطي الزاوية ويقفز ويتصدى للتسديدات.",
+    ["Sends keeper dives without local presentation; dive assistance remains active"] = "ينفذ تصديات الحارس دون مؤثرات محلية مع إبقاء مساعدة التصدي فعالة.",
+    ["Aims forced keeper clears at the most open teammate, leading farther passes more"] = "يوجه تشتيت الحارس القسري نحو الزميل الأكثر انفتاحًا ويزيد التقديم للتمريرات البعيدة.",
+    ["Dives at the attacker whenever he is close, not only as a last resort"] = "يندفع نحو المهاجم كلما اقترب، وليس عند الضرورة القصوى فقط.",
+    ["How far the keeper will commit a dive at the carrier"] = "المسافة التي يندفع منها الحارس للتصدي لحامل الكرة.",
+    ["Moves the keeper to cover the angle and stay clear of barricades"] = "يحرك الحارس لتغطية الزاوية والابتعاد عن الحواجز.",
+    ["While you hold a movement key the script hands control back to you"] = "يعيد البرنامج التحكم إليك أثناء الضغط على مفاتيح الحركة.",
+    ["Prevents you from being kicked for being AFK"] = "يمنع طردك بسبب الخمول.",
+    ["Rejoins the same server you are in"] = "يعيدك إلى الخادم الحالي.",
+    ["Joins a different public server"] = "ينقلك إلى خادم عام آخر.",
+    ["Stops every feature and closes the panel"] = "يوقف جميع الميزات ويغلق اللوحة.",
+    ["Illegal Soccer"] = "Illegal Soccer",
+    ["Shooting, Curve, dribble, goalkeeper and stamina for Illegal Soccer, focused on quality of life without breaking the game experience."] = "أدوات للتسديد والانحناء والمراوغة وحراسة المرمى والتحمل في Illegal Soccer لتحسين تجربة اللعب.",
+    ["This script is 100% Open Source and runs locally on your executor. The code is open to ensure total transparency, security, and community trust."] = "هذا البرنامج مفتوح المصدر بالكامل ويعمل محليًا. الكود متاح لضمان الشفافية والأمان وثقة المجتمع.",
+    ["Changelog v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game"] = "سجل التغييرات 1.6.0:\n- يوجه مساعد الانحناء التسديدة خارج المرمى ثم يعيد انحناءها إلى فتحة آمنة\n- يختار الجهة المفتوحة حول حارس الخصم المكتشف\n- يضيف مسافة أمان عن القائم والعارضة للتسديدات المنحنية\n\nإصلاحات الإصدار 1.5.0:\n- تجاهل تهديدات الحارس الوهمية فوق المرمى أو بجانبه\n- الإبقاء على مساعدة التصدي في الوضع الصامت\n- إضافة تمريرات تشتيت للحارس مع تقديم يعتمد على المسافة\n- دعم الحواجز الموضوعة ومخاطر الخريطة في إظهار المخاطر\n\nإصلاحات الإصدار 1.4.0:\n- إضافة اعتراض تلقائي تنبؤي مع توقيت القفز والتسديد نحو المرمى\n\nإصلاحات الإصدار 1.3.0:\n- إصلاح منع التحويل والتسديدات البعيدة والتمركز\n- منع الحارس التلقائي من التصدي لتمريرات الزملاء\n- إصلاح اكتشاف التسديدات القريبة والمساعدة الرأسية للتصدي\n- إضافة الحماية من القفز الطائر\n- مزامنة محلل التسديد مع الحركة والدوران الجانبي\n- إصلاح التصويب عند الشحن الجزئي والهبوط أثناء الطيران\n- تحديث وسائط سرعة الكرة للعبة الحالية",
+}
+local IS_ArabicVersionInfo = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game"
+IS_ArabicTranslations[IS_ArabicVersionInfo] = "الإصدار: " .. IS_Version .. "\nمكتبة الواجهة: Eazy UI " .. tostring(IS_UIVersion) .. "\nالمطور: i-arr\nGitHub: github.com/i-arr\n\nسجل التغييرات 1.6.0:\n- يوجه مساعد الانحناء التسديدة خارج المرمى ثم يعيد انحناءها إلى فتحة آمنة\n- يختار الجهة المفتوحة حول حارس الخصم المكتشف\n- يضيف مسافة أمان عن القائم والعارضة للتسديدات المنحنية\n\nإصلاحات الإصدار 1.5.0:\n- تجاهل تهديدات الحارس الوهمية فوق المرمى أو بجانبه\n- الإبقاء على مساعدة التصدي في الوضع الصامت\n- إضافة تمريرات تشتيت للحارس مع تقديم يعتمد على المسافة\n- دعم الحواجز الموضوعة ومخاطر الخريطة في إظهار المخاطر\n\nإصلاحات الإصدار 1.4.0:\n- إضافة اعتراض تلقائي تنبؤي مع توقيت القفز والتسديد نحو المرمى\n\nإصلاحات الإصدار 1.3.0:\n- إصلاح منع التحويل والتسديدات البعيدة والتمركز\n- منع الحارس التلقائي من التصدي لتمريرات الزملاء\n- إصلاح اكتشاف التسديدات القريبة والمساعدة الرأسية للتصدي\n- إضافة الحماية من القفز الطائر\n- مزامنة محلل التسديد مع الحركة والدوران الجانبي\n- إصلاح التصويب عند الشحن الجزئي والهبوط أثناء الطيران\n- تحديث وسائط سرعة الكرة للعبة الحالية"
+local IS_ArabicCredits = "Developer: i-arr\nGitHub: github.com/i-arr\n\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. " by i-arr"
+IS_ArabicTranslations[IS_ArabicCredits] = "المطور: i-arr\nGitHub: github.com/i-arr\n\nمكتبة الواجهة: Eazy UI " .. tostring(IS_UIVersion) .. " من i-arr"
+local IS_ArabicRegistered, IS_ArabicError = IS_Eazy:RegisterTranslations("ar", IS_ArabicTranslations)
+if not IS_ArabicRegistered then warn("Illegal Soccer: Arabic translations could not be registered: " .. tostring(IS_ArabicError)) end
 
 local IS_Players = game:GetService("Players")
 local IS_LocalPlayer = IS_Players.LocalPlayer
@@ -52,6 +145,8 @@ local IS_Tune = {
     StuckSample = 0.6, StuckMove = 0.4, StuckPush = 0.45, StuckProbe = 4,
     ExclusionRefresh = 0.1,
     CurveManual = 0.08, CurveLimit = 1.4,
+    CurvePostMargin = 1.5, CurveCrossbarMargin = 1.5,
+    CurveWideMin = 3, CurveWideMax = 9, CurveWideAngle = math.rad(12),
     NearGoalDefault = 65, NearGoalMin = 5, NearGoalMax = 120, NearGoalStep = 1,
     FlickCorner = 1.0, FlickDepth = 0.05, FlickHeight = 0.28,
     FlickMinHeight = 1.0, FlickMaxHeight = 3.4,
@@ -345,6 +440,11 @@ local function IS_RollCurve()
     IS_Roll.sign = sign
     IS_Roll.scale = scale
     IS_Roll.active = true
+    IS_Roll.solverAimPoint = nil
+    IS_Roll.solverGoalPoint = nil
+    IS_Roll.solverFallbackSign = nil
+    IS_Roll.solverGoal = nil
+    IS_Roll.manualOverride = false
     IS_Roll.streak = sign == IS_Roll.lastSign and IS_Roll.streak + 1 or 1
     IS_Roll.lastSign = sign
 end
@@ -375,8 +475,14 @@ local function IS_CurveTarget(raw)
     end
     if IS_Finite(raw) and math.abs(raw) > IS_Tune.CurveManual then
         IS_Roll.active = false
+        IS_Roll.manualOverride = true
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
         return nil
     end
+    IS_Roll.manualOverride = false
     local power = IS_CurvePower()
     if power <= 0 then return nil end
     if not IS_Roll.active then IS_RollCurve() end
@@ -390,8 +496,20 @@ local function IS_CurveTick()
     if charging ~= IS_CurveWatch.charging then
         IS_CurveWatch.charging = charging
         IS_Roll.active = false
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
+        IS_Roll.manualOverride = false
     end
-    if not charging then IS_Roll.active = false end
+    if not charging then
+        IS_Roll.active = false
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
+        IS_Roll.manualOverride = false
+    end
 end
 
 local IS_CurveHooks = IS_Shared.CurveHooks
@@ -459,6 +577,7 @@ if type(IS_FlickState) ~= "table" then
     IS_FlickState = {}
     IS_Shared.FlickState = IS_FlickState
 end
+local IS_AimHookSchema = 2
 do
     local state = IS_FlickState
     if state.object and state.wrapper and state.original and state.object.SetDirection == state.wrapper then
@@ -1212,11 +1331,20 @@ local function IS_FlickForceRealPhase()
     IS_FlickPushPayload()
 end
 
-local function IS_UninstallFlickHook()
+local function IS_UninstallFlickAimHook()
     local state = IS_FlickState
     if state.object and state.wrapper and state.object.SetDirection == state.wrapper then
         pcall(function() state.object.SetDirection = state.original end)
     end
+    state.object = nil
+    state.original = nil
+    state.wrapper = nil
+    state.schema = nil
+end
+
+local function IS_UninstallFlickHook()
+    local state = IS_FlickState
+    IS_UninstallFlickAimHook()
     if state.reticleObject and state.reticleWrapper and state.reticleObject.GetCameraAimRayWithoutHit == state.reticleWrapper then
         pcall(function() state.reticleObject.GetCameraAimRayWithoutHit = state.reticleOriginal end)
     end
@@ -1226,9 +1354,6 @@ local function IS_UninstallFlickHook()
     if state.clientObject and state.inputWrapper and state.clientObject.HandleInputEnded == state.inputWrapper then
         pcall(function() state.clientObject.HandleInputEnded = state.inputOriginal end)
     end
-    state.object = nil
-    state.original = nil
-    state.wrapper = nil
     state.reticleObject = nil
     state.reticleOriginal = nil
     state.reticleWrapper = nil
@@ -1244,7 +1369,10 @@ local function IS_InstallFlickAimHook()
     local aim = IS_M.Aim
     if not (aim and type(aim.SetDirection) == "function") then return false end
     local state = IS_FlickState
-    if state.object == aim and state.wrapper and aim.SetDirection == state.wrapper then return true end
+    if state.object == aim and state.wrapper and aim.SetDirection == state.wrapper
+        and state.schema == IS_AimHookSchema then
+        return true
+    end
     if state.object and state.wrapper and state.object.SetDirection == state.wrapper then
         pcall(function() state.object.SetDirection = state.original end)
     end
@@ -1252,6 +1380,13 @@ local function IS_InstallFlickAimHook()
     local function wrapper(direction)
         if GK and type(GK.ClearAim) == "function" then
             local ok, result = pcall(GK.ClearAim)
+            if ok and typeof(result) == "Vector3" then
+                original(result)
+                return
+            end
+        end
+        if GK and type(GK.CurveAim) == "function" then
+            local ok, result = pcall(GK.CurveAim)
             if ok and typeof(result) == "Vector3" then
                 original(result)
                 return
@@ -1279,6 +1414,7 @@ local function IS_InstallFlickAimHook()
     state.object = aim
     state.original = original
     state.wrapper = wrapper
+    state.schema = IS_AimHookSchema
     return true
 end
 
@@ -2344,8 +2480,8 @@ GK.SetClearAssist = function(enabled)
             IS_Notify("Keeper Clear Assist", "Keeper clear or aim modules are unavailable.", "Error", 6)
             return false
         end
-    elseif not IS_Config.FlickShot then
-        IS_UninstallFlickHook()
+    elseif not IS_Config.FlickShot and not IS_Config.CurveAssist then
+        IS_UninstallFlickAimHook()
     end
     return true
 end
@@ -2460,6 +2596,86 @@ GK.IsGoalCrossing = function(context, position, radius)
     return math.abs(delta:Dot(context.right)) <= GKGoalHalfWidth(context) + margin
         and math.abs(delta.Y) <= GK.GoalHalfHeight(context) + margin
         and math.abs(delta:Dot(context.forward)) <= halfDepth + margin
+end
+
+GK.CurveAim = function()
+    local character = IS_LocalPlayer.Character
+    if not IS_Config.CurveAssist or IS_Config.FlickShot or IS_Roll.manualOverride
+        or not IS_LocalCharging() or not IS_CurveNearGoal()
+        or (character and IS_IsKeeper(character)) or IS_CurvePower() <= 0 then
+        return nil
+    end
+
+    local goal = IS_GetAttackGoal()
+    if not (goal and goal:IsA("BasePart")) then return nil end
+    local origin = IS_FlickBallOrigin()
+    if not origin then return nil end
+    local toGoal = IS_Flat(goal.Position - origin)
+    local distance = toGoal.Magnitude
+    if distance < 1 then return nil end
+    local target, wideTarget, fallbackSign
+    if IS_Roll.solverGoal == goal
+        and typeof(IS_Roll.solverAimPoint) == "Vector3"
+        and typeof(IS_Roll.solverGoalPoint) == "Vector3" then
+        wideTarget = IS_Roll.solverAimPoint
+        target = IS_Roll.solverGoalPoint
+        fallbackSign = IS_Roll.solverFallbackSign
+    else
+        if not IS_Roll.active then IS_RollCurve() end
+        local attackDirection = toGoal.Unit
+        local attackerRight = IS_FlatUnit(attackDirection:Cross(Vector3.yAxis))
+        local widthAxis = IS_FlatUnit(goal.CFrame.RightVector) or attackerRight
+        if not (attackerRight and widthAxis) then return nil end
+        local widthSign = widthAxis:Dot(attackerRight) >= 0 and 1 or -1
+
+        local preferredSide = IS_Roll.sign
+        local keeperSide, nearestKeeper = nil, math.huge
+        for _, entry in ipairs(IS_Candidates()) do
+            if not IS_SameTeam(entry.actor) and IS_IsKeeper(entry.character) and entry.root.Parent then
+                local offset = entry.root.Position - goal.Position
+                local separation = offset.Magnitude
+                if separation < nearestKeeper then
+                    nearestKeeper = separation
+                    keeperSide = IS_Flat(offset):Dot(attackerRight)
+                end
+            end
+        end
+        local targetSide = preferredSide
+        if keeperSide and math.abs(keeperSide) > 0.75 then
+            targetSide = keeperSide > 0 and -1 or 1
+        end
+        fallbackSign = targetSide > 0 and -1 or 1
+
+        local radius = IS_M.Physics and IS_M.Physics.BallRadius or 1
+        if not IS_Finite(radius) or radius <= 0 then radius = 1 end
+        local safeHalfWidth = math.max(0.5, goal.Size.X * 0.5 - radius - IS_Tune.CurvePostMargin)
+        local safeHalfHeight = math.max(0.5, goal.Size.Y * 0.5 - radius - IS_Tune.CurveCrossbarMargin)
+        local targetHeight = math.min(math.max(0.5, goal.Size.Y * 0.12), safeHalfHeight)
+        target = goal.Position
+            + widthAxis * (targetSide * widthSign * safeHalfWidth)
+            + goal.CFrame.UpVector * targetHeight
+        local wideOffset = math.min(
+            math.clamp(distance * 0.16, IS_Tune.CurveWideMin, IS_Tune.CurveWideMax),
+            distance * math.tan(IS_Tune.CurveWideAngle)
+        )
+        wideTarget = target + widthAxis * (targetSide * widthSign * wideOffset)
+        IS_Roll.solverAimPoint = wideTarget
+        IS_Roll.solverGoalPoint = target
+        IS_Roll.solverFallbackSign = fallbackSign
+        IS_Roll.solverGoal = goal
+    end
+
+    local aimDirection = wideTarget - origin
+    if aimDirection.Magnitude < 0.001 then return nil end
+    aimDirection = aimDirection.Unit
+
+    local shotRight = IS_FlatUnit(aimDirection:Cross(Vector3.yAxis))
+    local inward = IS_Flat(target - wideTarget)
+    local inwardDot = shotRight and inward:Dot(shotRight) or 0
+    local curveSign = math.abs(inwardDot) > 0.001 and (inwardDot > 0 and 1 or -1)
+        or fallbackSign or IS_Roll.sign
+    IS_Roll.sign = curveSign
+    return aimDirection
 end
 
 local function GKBarricadeDepth(context)
@@ -4491,6 +4707,9 @@ local function IS_OnModulesLoaded()
     IS_Shared.CurveResolve = IS_ResolveCurve
     IS_LoadSlide()
     IS_InstallCurveHook()
+    if IS_Config.CurveAssist and not IS_InstallFlickAimHook() then
+        IS_Notify("Curved shots", "The goal-aim solver is unavailable in this game build.", "Warning", 6)
+    end
     if IS_Config.KeeperClearAssist then GK.SetClearAssist(true) end
     if IS_Config.FlickShot and not IS_InstallFlickHook() then
         IS_Config.FlickShot = false
@@ -4611,7 +4830,7 @@ IS_Tabs.Main:AddParagraph({
 IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })
@@ -4622,7 +4841,7 @@ IS_Tabs.Main:AddToggle({
     Default = IS_Config.GoalESP == true,
     Callback = function(state)
         IS_Config.GoalESP = state == true
-        IS_GoalEspSet(state == true)
+        return IS_GoalEspSet(state == true)
     end,
 })
 IS_Tabs.Main:AddToggle({
@@ -4639,7 +4858,7 @@ IS_Tabs.Striker:AddToggle({
     Description = "Unlimited sprint stamina",
     Flag = "IS_InfStamina",
     Default = IS_Config.InfStamina,
-    Callback = function(state) IS_ToggleInfStamina(state) end,
+    Callback = IS_ToggleInfStamina,
 })
 
 IS_Tabs.Striker:AddSection({ Title = "shooting" })
@@ -4652,25 +4871,35 @@ IS_Tabs.Striker:AddToggle({
 })
 IS_Tabs.Striker:AddToggle({
     Title = "Curved shots",
-    Description = "Bends the ball at full strength when you shoot",
+    Description = "Aims wide and bends the ball back into a safe goal opening, favoring the side opposite the keeper",
     Flag = "IS_CurveAssist",
     Default = IS_Config.CurveAssist,
     Callback = function(state)
         IS_Config.CurveAssist = state
         IS_Roll.active = false
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
         if state then
             if not IS_InstallCurveHook() then
                 IS_Config.CurveAssist = false
                 IS_Notify("Curved shots", "Not available in this game build.", "Error", 6)
+                return false
+            elseif not IS_InstallFlickAimHook() then
+                IS_Notify("Curved shots", "Curve assist is active, but goal-aware aiming is unavailable in this game build.", "Warning", 6)
             end
-        elseif not IS_Config.FlickShot then
-            IS_UninstallCurveHook()
+        else
+            if not IS_Config.FlickShot then IS_UninstallCurveHook() end
+            if not IS_Config.FlickShot and not IS_Config.KeeperClearAssist then
+                IS_UninstallFlickAimHook()
+            end
         end
     end,
 })
 IS_Tabs.Striker:AddDropdown({
     Title = "Curve side",
-    Description = "Which way the ball bends",
+    Description = "Preferred side when no opposing keeper side is detected",
     Values = { "Right", "Left" },
     Default = IS_Config.CurveSide,
     Flag = "IS_CurveSide",
@@ -4681,7 +4910,7 @@ IS_Tabs.Striker:AddDropdown({
 })
 IS_Tabs.Striker:AddToggle({
     Title = "Random side",
-    Description = "Changes the curve side every shot",
+    Description = "Randomizes the preferred side each shot if no keeper side is detected",
     Flag = "IS_CurveRandomSide",
     Default = IS_Config.CurveRandomSide,
     Callback = function(state)
@@ -4724,7 +4953,7 @@ IS_Tabs.Striker:AddSlider({
 })
 
 IS_Tabs.Striker:AddSection({ Title = "dribble" })
-local IS_DribbleToggle = IS_Tabs.Striker:AddToggle({
+IS_Tabs.Striker:AddToggle({
     Title = "Auto Dribble",
     Description = "Dodges slide tackles and shots aimed at you",
     Flag = "IS_AutoDribble",
@@ -4733,18 +4962,9 @@ local IS_DribbleToggle = IS_Tabs.Striker:AddToggle({
         if state and not IS_Slide.ready then
             IS_Config.AutoDribble = false
             IS_Notify("Auto Dribble", "Tackle module not found in this game build.", "Error", 6)
-            return
+            return false
         end
         IS_Config.AutoDribble = state
-    end,
-})
-IS_Tabs.Striker:AddKeybind({
-    Title = "Auto Dribble Toggle",
-    Description = "Key to toggle Auto Dribble",
-    Flag = "IS_AutoDribbleKey",
-    Default = Enum.KeyCode.Z,
-    Callback = function()
-        IS_DribbleToggle:Set(not IS_DribbleToggle.Value)
     end,
 })
 IS_Tabs.Striker:AddParagraph({
@@ -4753,7 +4973,7 @@ IS_Tabs.Striker:AddParagraph({
 })
 
 IS_Tabs.Striker:AddSection({ Title = "flick shot" })
-local IS_FlickToggle = IS_Tabs.Striker:AddToggle({
+IS_Tabs.Striker:AddToggle({
     Title = "Flick Shot",
     Description = "Aims at one corner while you charge, then snaps to the other corner right before the kick",
     Flag = "IS_FlickShot",
@@ -4767,38 +4987,21 @@ local IS_FlickToggle = IS_Tabs.Striker:AddToggle({
                 IS_Config.FlickShot = false
                 IS_UninstallFlickHook()
                 IS_Notify("Flick Shot", "Not available in this game build.", "Error", 6)
+                return false
             elseif not curved then
                 IS_Notify("Flick Shot", "Curve bend is unavailable, so the shot will only fake and aim.", "Warning", 6)
             end
         else
             IS_UninstallFlickHook()
             if not IS_Config.CurveAssist then IS_UninstallCurveHook() end
+            if IS_Config.CurveAssist or IS_Config.KeeperClearAssist then
+                if not IS_InstallFlickAimHook() then
+                    IS_Notify("Aim assist", "The required aim hook is unavailable in this game build.", "Warning", 6)
+                end
+            end
         end
     end,
 })
-local IS_FlickKeyScheme = 2
-local IS_FlickKeybind = IS_Tabs.Striker:AddKeybind({
-    Title = "Flick Shot Toggle",
-    Description = "Key to toggle Flick Shot",
-    Flag = "IS_FlickShotKey",
-    Default = Enum.KeyCode.X,
-    Callback = function()
-        IS_FlickToggle:Set(not IS_FlickToggle.Value)
-    end,
-})
-do
-    local window = IS_Window
-    local meta = window and window.ConfigData and window.ConfigData._meta
-    if type(meta) == "table" and meta.flickKeyScheme ~= IS_FlickKeyScheme then
-        if IS_FlickKeybind and IS_FlickKeybind.Value == Enum.KeyCode.Q then
-            IS_FlickKeybind:Set(Enum.KeyCode.R)
-        end
-        meta.flickKeyScheme = IS_FlickKeyScheme
-        if type(window.SaveConfig) == "function" and window.CurrentConfig then
-            pcall(function() window:SaveConfig(window.CurrentConfig) end)
-        end
-    end
-end
 IS_Tabs.Striker:AddDropdown({
     Title = "Fake side",
     Description = "Corner the body aims at while charging; the kick snaps to the opposite corner",
@@ -4820,12 +5023,12 @@ IS_Tabs.Striker:AddToggle({
 })
 
 IS_Tabs.Keeper:AddSection({ Title = "auto gk" })
-local IS_AutoGKToggle = IS_Tabs.Keeper:AddToggle({
+IS_Tabs.Keeper:AddToggle({
     Title = "Auto GK",
     Description = "Plays goalkeeper for you: rushes the carrier, covers the angle, jumps and dives for shots",
     Flag = "IS_AutoGK",
     Default = false,
-    Callback = function(state) GKSetEnabled(state) end,
+    Callback = GKSetEnabled,
 })
 IS_Tabs.Keeper:AddToggle({
     Title = "Silent GK Mode",
@@ -4841,15 +5044,6 @@ IS_Tabs.Keeper:AddToggle({
     Flag = "IS_KeeperClearAssist",
     Default = IS_Config.KeeperClearAssist,
     Callback = GK.SetClearAssist,
-})
-IS_Tabs.Keeper:AddKeybind({
-    Title = "Auto GK Toggle",
-    Description = "Key to toggle Auto GK",
-    Flag = "IS_AutoGKKey",
-    Default = Enum.KeyCode.G,
-    Callback = function()
-        IS_AutoGKToggle:Set(not IS_AutoGKToggle.Value)
-    end,
 })
 IS_Tabs.Keeper:AddToggle({
     Title = "Rush Carrier",
