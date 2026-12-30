@@ -1,5 +1,5 @@
 -- Illegal Soccer loader
-local URL = "https://raw.githubusercontent.com/i-arr/illegalSoccer/main/scripts.json"
+local URL = "https://i-arr.github.io/illegalSoccer/scripts.json"
 local ID = game.PlaceId
 local UNIVERSE_ID = game.GameId
 local RequestURL = URL .. "?t=" .. tostring(tick())

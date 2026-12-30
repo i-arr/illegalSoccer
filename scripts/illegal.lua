@@ -1,4 +1,4 @@
-local IS_Eazy = loadstring(game:HttpGet("https://raw.githubusercontent.com/i-arr/illegalSoccer/main/external/eazyuilib/eazyui.lua"))()
+local IS_Eazy = loadstring(game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"))()
 local IS_Version = "1.3.1"
 local IS_UIVersion = IS_Eazy.Version
 
