@@ -1,4 +1,4 @@
-local IS_EazyUrl = "https://raw.githubusercontent.com/i-arr/illegalSoccer/main/external/eazyuilib/eazyui.lua"
+local IS_EazyUrl = "https://raw.githubusercontent.com/i-arr/illegalSoccer/refs/heads/main/external/eazyuilib/eazyui.lua"
 local IS_EazyFetchOk, IS_EazySource = pcall(function()
     return game:HttpGet(IS_EazyUrl)
 end)

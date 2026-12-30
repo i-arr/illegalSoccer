@@ -1685,7 +1685,7 @@ local function EZ_CreateLogo(parent, size, color)
     return root
 end
 
-local EZ_IconSource = "https://raw.githubusercontent.com/i-arr/illegalSoccer/main/external/eazyuilib/icons.lua"
+local EZ_IconSource = "https://raw.githubusercontent.com/i-arr/illegalSoccer/refs/heads/main/external/eazyuilib/icons.lua"
 local EZ_IconSets = { lucide = {}, phosphor = {} }
 local EZ_IconAliases = {
     home = "house", edit = "pencil", refresh = "refresh-cw", sliders = "sliders-horizontal",
