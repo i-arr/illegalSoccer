@@ -1,5 +1,5 @@
 local IS_Eazy = loadstring(game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"))()
-local IS_Version = "1.4.0"
+local IS_Version = "1.5.0"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -75,6 +75,7 @@ local IS_Defaults = {
     CurveNearGoalRange = IS_Tune.NearGoalDefault,
     AutoDribble = false,
     AutoIntercept = false,
+    KeeperClearAssist = false,
     GoalESP = false,
     FlickShot = false,
     FlickRandomSide = true,
@@ -1249,6 +1250,13 @@ local function IS_InstallFlickAimHook()
     end
     local original = aim.SetDirection
     local function wrapper(direction)
+        if GK and type(GK.ClearAim) == "function" then
+            local ok, result = pcall(GK.ClearAim)
+            if ok and typeof(result) == "Vector3" then
+                original(result)
+                return
+            end
+        end
         local ok, result = pcall(function()
             local session = IS_FlickEnsureSession()
             if not (session and session.active) then return nil end
@@ -1418,6 +1426,12 @@ do
     state.at = 0
     state.goal = nil
     state.text = nil
+    for _, highlight in pairs(type(state.hazardHighlights) == "table" and state.hazardHighlights or {}) do
+        pcall(function() highlight:Destroy() end)
+    end
+    state.hazardHighlights = {}
+    state.hazardOn = false
+    state.hazardAt = 0
 end
 
 local function IS_GoalEspClear()
@@ -1714,6 +1728,126 @@ local function IS_BarricadeParts()
     end
     IS_Barricades.list = list
     return list
+end
+
+IS_GoalEsp.HazardScan = function()
+    local state = IS_GoalEsp
+    local targets, seen = {}, {}
+    local tokens = {
+        "hazard", "lava", "spike", "laser", "killplane", "killzone",
+        "killbrick", "damagezone", "trap", "acid", "toxic", "death",
+    }
+    local function isHazardName(instance)
+        local name = string.lower(instance.Name)
+        for _, token in ipairs(tokens) do
+            if string.find(name, token, 1, true) then return true end
+        end
+        return false
+    end
+    local function isMarked(instance)
+        return instance:GetAttribute("Hazard") == true
+            or instance:GetAttribute("IsHazard") == true
+            or instance:GetAttribute("KillOnTouch") == true
+            or instance:GetAttribute("DamageOnTouch") == true
+            or instance:GetAttribute("CanDamage") == true
+    end
+    local function add(instance)
+        if typeof(instance) ~= "Instance" then return end
+        if instance:IsA("BasePart") then
+            if instance:IsDescendantOf(IS_Workspace) and not seen[instance] then
+                seen[instance] = true
+                targets[#targets + 1] = instance
+            end
+        elseif instance:IsA("Model") then
+            for _, descendant in ipairs(instance:GetDescendants()) do
+                add(descendant)
+            end
+        end
+    end
+
+    for _, part in ipairs(IS_BarricadeParts()) do add(part) end
+
+    local collectionService = game:GetService("CollectionService")
+    for _, tag in ipairs({ "Hazard", "DamageZone", "KillZone", "KillPlane", "KillBrick", "Lava", "Spike", "Laser" }) do
+        local ok, tagged = pcall(collectionService.GetTagged, collectionService, tag)
+        if ok and type(tagged) == "table" then
+            for _, instance in ipairs(tagged) do add(instance) end
+        end
+    end
+
+    local map = IS_Workspace:FindFirstChild("Map")
+    if map then
+        for _, part in ipairs(map:GetDescendants()) do
+            if part:IsA("BasePart") then
+                local cursor = part
+                while cursor and cursor ~= map do
+                    if isHazardName(cursor) or isMarked(cursor) then
+                        add(part)
+                        break
+                    end
+                    cursor = cursor.Parent
+                end
+            end
+        end
+    end
+
+    local highlights = state.hazardHighlights
+    for _, part in ipairs(targets) do
+        local highlight = highlights[part]
+        if not (highlight and highlight.Parent) then
+            local ok, created = pcall(function()
+                local instance = Instance.new("Highlight")
+                instance.Name = "IS_HazardESP"
+                instance.Adornee = part
+                instance.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                instance.FillColor = Color3.fromRGB(255, 72, 72)
+                instance.FillTransparency = 0.78
+                instance.OutlineColor = Color3.fromRGB(255, 100, 80)
+                instance.OutlineTransparency = 0
+                instance.Parent = part
+                return instance
+            end)
+            if ok and created then highlights[part] = created end
+        end
+    end
+    for part, highlight in pairs(highlights) do
+        if not seen[part] or not part.Parent then
+            pcall(function() highlight:Destroy() end)
+            highlights[part] = nil
+        end
+    end
+end
+
+IS_GoalEsp.HazardSet = function(enabled)
+    local state = IS_GoalEsp
+    state.hazardOn = enabled == true
+    if state.hazardOn then
+        state.hazardAt = 0
+        local ok, err = pcall(state.HazardScan)
+        if not ok then
+            state.hazardOn = false
+            for _, highlight in pairs(state.hazardHighlights) do
+                pcall(function() highlight:Destroy() end)
+            end
+            state.hazardHighlights = {}
+            IS_Notify("Hazard ESP", "Could not scan hazards: " .. tostring(err), "Error", 6)
+            return false
+        end
+        return
+    end
+    for _, highlight in pairs(state.hazardHighlights) do
+        pcall(function() highlight:Destroy() end)
+    end
+    state.hazardHighlights = {}
+end
+
+IS_GoalEsp.HazardTick = function()
+    local state = IS_GoalEsp
+    if not state.hazardOn then return end
+    local now = os.clock()
+    if now - state.hazardAt < 0.4 then return end
+    state.hazardAt = now
+    state.HazardScan()
 end
 
 
@@ -2124,13 +2258,97 @@ local GKCfg = {
     urgentAlphaRemaining = 0.35, midDepthScale = 0.6, settleCap = 0.15,
     idleRetry = 0.1, rushRestoreMin = 0.01,
     emergencyRange = 7, emergencyEta = 0.22, sidestepScale = 0.85,
-    emergencyHeightMargin = 2, approachSpeed = 2, approachMargin = 4, approachMaxDepth = 18,
+    emergencyHeightMargin = 2, approachSpeed = 2, approachMaxDepth = 18,
     detourStep = 3.2, detourMinFree = 1.5, detourHold = 0.45,
     ownCrossingHorizon = 1.6, ownCrossingStep = 0.03, ownCrossingLead = 0.10,
-    ownCrossingPreferDepth = 14, ownCrossingHeight = 6, volleyAllowDepth = 24,
+    ownCrossingPreferDepth = 14, volleyAllowDepth = 24,
     diveBypassEta = 0.3, diveBypassRange = 6,
     antiFlyVelocityY = 12, antiFlyHeight = 6,
+    silentPresentation = false,
+    clearLeadPerStud = 0.01, clearLeadMin = 0.08, clearLeadMax = 0.9,
 }
+
+GK.ClearAim = function()
+    if IS_Config.KeeperClearAssist ~= true then return nil end
+    local character = IS_LocalPlayer.Character
+    if not (character and IS_IsKeeper(character)) then return nil end
+
+    local client = IS_M.ShootClient
+    if not (client and type(client.IsForcedClearCharging) == "function") then return nil end
+    local okClear, clearing = pcall(client.IsForcedClearCharging)
+    if not (okClear and clearing == true) then return nil end
+
+    local goal = IS_GetAttackGoal()
+    local renderer = IS_M.Renderer
+    if not (goal and goal:IsA("BasePart") and renderer and type(renderer.GetBall) == "function") then
+        return nil
+    end
+    local okBall, ball = pcall(renderer.GetBall)
+    if not (okBall and ball and ball:IsA("BasePart")) then return nil end
+    local origin = ball.Position
+    local attackDirection = IS_FlatUnit(goal.Position - origin)
+    if not attackDirection then return nil end
+
+    local entries = IS_Candidates()
+    local teammate = {}
+    for _, entry in ipairs(entries) do
+        teammate[entry] = IS_SameTeam(entry.actor)
+    end
+
+    local bestDirection, bestScore
+    for _, entry in ipairs(entries) do
+        if teammate[entry] and not IS_IsKeeper(entry.character) and entry.root.Parent then
+            local distance = (entry.root.Position - origin).Magnitude
+            if distance >= 8 and distance <= 160 then
+                local lead = math.clamp(distance * GKCfg.clearLeadPerStud,
+                    GKCfg.clearLeadMin, GKCfg.clearLeadMax)
+                local velocity = entry.root.AssemblyLinearVelocity
+                if velocity.Magnitude > 36 then velocity = velocity.Unit * 36 end
+                local target = entry.root.Position + velocity * lead + Vector3.new(0, 1.25, 0)
+                local delta = target - origin
+                local flatDelta = IS_Flat(delta)
+                if flatDelta.Magnitude > 0.01 then
+                    local forward = flatDelta.Unit:Dot(attackDirection)
+                    if forward > -0.25 then
+                        local nearestOpponent = 40
+                        for _, other in ipairs(entries) do
+                            if not teammate[other] then
+                                nearestOpponent = math.min(nearestOpponent,
+                                    (IS_Flat(other.root.Position - target)).Magnitude)
+                            end
+                        end
+                        local score = forward * 3
+                            + math.min(nearestOpponent, 40) / 40
+                            - distance / 200
+                        if not bestScore or score > bestScore then
+                            bestScore = score
+                            bestDirection = delta.Unit
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestDirection
+end
+
+GK.SetClearAssist = function(enabled)
+    IS_Config.KeeperClearAssist = enabled == true
+    if IS_Config.KeeperClearAssist then
+        local client, renderer, teams = IS_M.ShootClient, IS_M.Renderer, IS_M.Teams
+        if not (client and type(client.IsForcedClearCharging) == "function"
+            and renderer and type(renderer.GetBall) == "function"
+            and teams and type(teams.GetActorTeamName) == "function"
+            and IS_InstallFlickAimHook()) then
+            IS_Config.KeeperClearAssist = false
+            IS_Notify("Keeper Clear Assist", "Keeper clear or aim modules are unavailable.", "Error", 6)
+            return false
+        end
+    elseif not IS_Config.FlickShot then
+        IS_UninstallFlickHook()
+    end
+    return true
+end
 
 local GK_RP = RaycastParams.new()
 GK_RP.FilterType = Enum.RaycastFilterType.Exclude
@@ -2211,6 +2429,37 @@ local function GKGoalHalfWidth(context)
         + math.abs(frame.UpVector:Dot(axis)) * size.Y
         + math.abs(frame.LookVector:Dot(axis)) * size.Z
     ) * GKCfg.half)
+end
+
+GK.GoalHalfHeight = function(context)
+    local goal = context.goal
+    local frame, size = goal.CFrame, goal.Size
+    return math.max(GKCfg.half, (
+        math.abs(frame.RightVector.Y) * size.X
+        + math.abs(frame.UpVector.Y) * size.Y
+        + math.abs(frame.LookVector.Y) * size.Z
+    ) * GKCfg.half)
+end
+
+GK.IsGoalCrossing = function(context, position, radius)
+    if not (context and context.goal and typeof(position) == "Vector3"
+        and IS_Finite(position.X) and IS_Finite(position.Y) and IS_Finite(position.Z)) then
+        return false
+    end
+    if not IS_Finite(radius) or radius <= 0 then radius = GKM.Physics.BallRadius end
+    if not IS_Finite(radius) or radius <= 0 then radius = 1 end
+    local goal = context.goal
+    local frame, size = goal.CFrame, goal.Size
+    local delta = position - goal.Position
+    local margin = radius + 0.75
+    local halfDepth = (
+        math.abs(frame.RightVector:Dot(context.forward)) * size.X
+        + math.abs(frame.UpVector:Dot(context.forward)) * size.Y
+        + math.abs(frame.LookVector:Dot(context.forward)) * size.Z
+    ) * GKCfg.half
+    return math.abs(delta:Dot(context.right)) <= GKGoalHalfWidth(context) + margin
+        and math.abs(delta.Y) <= GK.GoalHalfHeight(context) + margin
+        and math.abs(delta:Dot(context.forward)) <= halfDepth + margin
 end
 
 local function GKBarricadeDepth(context)
@@ -2488,9 +2737,8 @@ end
 
 local function GKOwnCrossing(state, world, context, timestamp)
     local goal = context.goal.Position
-    local forward, right = context.forward, context.right
+    local forward = context.forward
     local maxTime = math.min(GKM.Prediction.Constants.GoalCrossingMaximumPredictionSeconds, GKCfg.ownCrossingHorizon)
-    local width = GKGoalHalfWidth(context) + GKCfg.approachMargin
     local scratch = {}
     local previous = state.Position
     local previousDepth = (previous - goal):Dot(forward)
@@ -2506,9 +2754,7 @@ local function GKOwnCrossing(state, world, context, timestamp)
             local span = previousDepth - depth
             local alpha = span > GKCfg.tiny and previousDepth / span or 0
             local crossing = previous:Lerp(point, alpha)
-            local lateral = (crossing - goal):Dot(right)
-            local height = crossing.Y - goal.Y
-            if math.abs(lateral) <= width and height <= GKCfg.ownCrossingHeight then
+            if GK.IsGoalCrossing(context, crossing, state.Radius or GKM.Physics.BallRadius) then
                 return crossing, timestamp + nextTime - (nextTime - t) * (1 - alpha)
             end
             return nil
@@ -2561,6 +2807,9 @@ local function GKSnapshot(char, root, hum)
         end
     end
     if position ~= nil and (not GKVec(position) or not GKNum(crossingTime)) then return nil end
+    if position and not GK.IsGoalCrossing(context, position, current.Radius or GKM.Physics.BallRadius) then
+        position, crossingTime = nil, nil
+    end
 
     local ballDepth = (current.Position - context.goal.Position):Dot(context.forward)
     if ballDepth > 0 and ballDepth <= GKCfg.ownCrossingPreferDepth then
@@ -2578,16 +2827,16 @@ local function GKSnapshot(char, root, hum)
     if position == nil then
         local depth = (current.Position - context.goal.Position):Dot(context.forward)
         local approach = current.Velocity:Dot(context.forward)
-        local lateralVelocity = current.Velocity - context.forward * approach
         if depth > GKCfg.half and depth <= GKCfg.approachMaxDepth and approach < -GKCfg.approachSpeed then
             local eta = depth / -approach
-            local lateral = (current.Position - context.goal.Position):Dot(context.right)
-                + lateralVelocity:Dot(context.right) * eta
-            local width = GKGoalHalfWidth(context) + GKCfg.approachMargin
-            lateral = math.clamp(lateral, -width, width)
-            if eta <= GKCfg.diveWindow and math.abs(lateral) <= width then
-                position = current.Position + GKFlat(current.Velocity) * eta
-                crossingTime = timestamp + eta
+            if eta <= GKCfg.diveWindow then
+                local okApproach, predicted = pcall(GKM.Physics.GetStateAtTime,
+                    current, timestamp + eta, world, {})
+                if okApproach and type(predicted) == "table"
+                    and GK.IsGoalCrossing(context, predicted.Position, radius) then
+                    position = predicted.Position
+                    crossingTime = timestamp + eta
+                end
             end
         end
     end
@@ -3210,7 +3459,9 @@ local function GKRequestDive(f, plan, force)
         local sent = GKM.Protocol.Send(command)
         assert(GKNum(sent) and command.ActionId == sent, "Sender returned unexpected id")
         GKS.pending = { id = sent, ballId = fresh.ballId }
-        pcall(GKM.Presentation.Play, fresh.character, commit.token, fresh.at)
+        if not GKCfg.silentPresentation then
+            pcall(GKM.Presentation.Play, fresh.character, commit.token, fresh.at)
+        end
     end)
 
     if not ok then
@@ -4199,6 +4450,7 @@ end
 local function IS_Unload()
     if not IS_Running then return end
     IS_AutoIntercept.Set(false)
+    IS_Config.KeeperClearAssist = false
     IS_Running = false
     IS_Config.AutoDribble = false
     IS_Config.CurveAssist = false
@@ -4209,6 +4461,7 @@ local function IS_Unload()
     IS_UninstallCurveHook()
     IS_UninstallFlickHook()
     IS_GoalEspStop()
+    IS_GoalEsp.HazardSet(false)
     IS_StaminaFallback.on = false
     GK.Enabled = false
     if GK.Loaded then GKReleaseAll() end
@@ -4238,6 +4491,7 @@ local function IS_OnModulesLoaded()
     IS_Shared.CurveResolve = IS_ResolveCurve
     IS_LoadSlide()
     IS_InstallCurveHook()
+    if IS_Config.KeeperClearAssist then GK.SetClearAssist(true) end
     if IS_Config.FlickShot and not IS_InstallFlickHook() then
         IS_Config.FlickShot = false
     end
@@ -4304,6 +4558,11 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     pcall(IS_FlickTick)
     pcall(IS_GoalEspTick)
     pcall(IS_DribbleTick, false)
+    local okHazard, hazardError = pcall(IS_GoalEsp.HazardTick)
+    if not okHazard then
+        IS_GoalEsp.HazardSet(false)
+        IS_Notify("Hazard ESP", "Disabled after an error: " .. tostring(hazardError), "Warning", 6)
+    end
     local okIntercept, interceptError = pcall(IS_AutoIntercept.Tick)
     if not okIntercept then
         IS_AutoIntercept.Set(false)
@@ -4352,7 +4611,7 @@ IS_Tabs.Main:AddParagraph({
 IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })
@@ -4365,6 +4624,13 @@ IS_Tabs.Main:AddToggle({
         IS_Config.GoalESP = state == true
         IS_GoalEspSet(state == true)
     end,
+})
+IS_Tabs.Main:AddToggle({
+    Title = "Hazard ESP",
+    Description = "Highlights placed barricades and tagged or named map hazards",
+    Flag = "IS_HazardESP",
+    Default = false,
+    Callback = IS_GoalEsp.HazardSet,
 })
 
 IS_Tabs.Striker:AddSection({ Title = "player" })
@@ -4560,6 +4826,21 @@ local IS_AutoGKToggle = IS_Tabs.Keeper:AddToggle({
     Flag = "IS_AutoGK",
     Default = false,
     Callback = function(state) GKSetEnabled(state) end,
+})
+IS_Tabs.Keeper:AddToggle({
+    Title = "Silent GK Mode",
+    Description = "Sends keeper dives without local presentation; dive assistance remains active",
+    Flag = "IS_GKSilentPresentation",
+    Default = GKCfg.silentPresentation,
+    Callback = function(state) GKCfg.silentPresentation = state == true end,
+})
+IS_Tabs.Keeper:AddSection({ Title = "passing" })
+IS_Tabs.Keeper:AddToggle({
+    Title = "Keeper Clear Assist",
+    Description = "Aims forced keeper clears at the most open teammate, leading farther passes more",
+    Flag = "IS_KeeperClearAssist",
+    Default = IS_Config.KeeperClearAssist,
+    Callback = GK.SetClearAssist,
 })
 IS_Tabs.Keeper:AddKeybind({
     Title = "Auto GK Toggle",
