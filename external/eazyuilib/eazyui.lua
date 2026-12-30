@@ -1,10 +1,10 @@
 --[[
-    Eazy UI v0.9.106
+    Eazy UI v0.9.107
     Open-source Roblox GUI library with minimal dependencies.
 ]]
 
 local EZ = {}
-EZ.Version = "0.9.106"
+EZ.Version = "0.9.107"
 local EZ_Destroyed = false
 
 local TweenService = game:GetService("TweenService")
@@ -4429,7 +4429,8 @@ function EZ:CreateWindow(options)
     EZ_StartupLanguage = startupLanguageOverride or EZ_DetectedLanguage
     if options.Theme then EZ:SetTheme(options.Theme) end
     local EZ_Size = options.Size or UDim2.fromOffset(760, 500)
-    local EZ_MinKey = options.MinimizeKey or Enum.KeyCode.RightControl
+    local EZ_MinimizeKeyDisabled = options.DisableMinimizeKey == true
+    local EZ_MinKey = EZ_MinimizeKeyDisabled and Enum.KeyCode.Unknown or options.MinimizeKey or Enum.KeyCode.RightControl
     local EZ_MinMods = type(options.MinimizeModifiers) == "string" and options.MinimizeModifiers or ""
     local EZ_MinMode = options.MinimizeMode or "fade"
     local EZ_TransparencyStrength = math.clamp(tonumber(options.TransparencyStrength) or 0.4, 0, 1)
@@ -6969,7 +6970,10 @@ function EZ:CreateWindow(options)
 
         EZ_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
             if processed or EZ_CapturingKeybind or EZ_LastCaptureInput == input or UserInputService:GetFocusedTextBox() then return end
-            if input.KeyCode == EZ_MinKey and EZ_CurrentModifiers(input.KeyCode) == EZ_MinMods then setMinimized(not EZ_Window.Minimized) end
+            if not EZ_MinimizeKeyDisabled and input.KeyCode == EZ_MinKey
+                and EZ_CurrentModifiers(input.KeyCode) == EZ_MinMods then
+                setMinimized(not EZ_Window.Minimized)
+            end
         end)
 
         local titleControls = { minbtn }
@@ -9164,6 +9168,7 @@ function EZ:CreateWindow(options)
         end
 
         function EZ_Window:SetMinimizeKey(key, modifiers)
+            if EZ_MinimizeKeyDisabled then return end
             EZ_MinKey = key
             EZ_MinMods = type(modifiers) == "string" and modifiers or ""
             if self._minimizeKeyBind then self._minimizeKeyBind:Set(key, true, EZ_MinMods) end
@@ -9574,18 +9579,20 @@ function EZ:CreateWindow(options)
                 end,
             }), "ResetDefaults", "ResetDefaultsDesc", "Reset")
             localized(tab:AddSection({ Title = EZ_Locale.Appearance }), "Appearance")
-            EZ_Window._minimizeKeyBind = localized(tab:AddKeybind({
-                Title = EZ_Locale.MinimizeKey, Description = EZ_Locale.MinimizeKeyDesc,
-                Flag = "_minimize_key", Default = EZ_MinKey, DefaultMods = EZ_MinMods,
-                OnChanged = function(key, modifiers)
-                    if key then
-                        EZ_MinKey = key
-                        EZ_MinMods = modifiers or ""
-                        persistAppearance()
-                        if not EZ_Window._applying then EZ:Notify({ _TitleKey = "MinimizeKey", _ContentKey = "KeyChanged", _ContentArgs = { key.Name }, Style = "Success", Duration = 2 }) end
-                    end
-                end,
-            }), "MinimizeKey", "MinimizeKeyDesc")
+            if not EZ_MinimizeKeyDisabled then
+                EZ_Window._minimizeKeyBind = localized(tab:AddKeybind({
+                    Title = EZ_Locale.MinimizeKey, Description = EZ_Locale.MinimizeKeyDesc,
+                    Flag = "_minimize_key", Default = EZ_MinKey, DefaultMods = EZ_MinMods,
+                    OnChanged = function(key, modifiers)
+                        if key then
+                            EZ_MinKey = key
+                            EZ_MinMods = modifiers or ""
+                            persistAppearance()
+                            if not EZ_Window._applying then EZ:Notify({ _TitleKey = "MinimizeKey", _ContentKey = "KeyChanged", _ContentArgs = { key.Name }, Style = "Success", Duration = 2 }) end
+                        end
+                    end,
+                }), "MinimizeKey", "MinimizeKeyDesc")
+            end
             EZ_Window._minimizeModeDropdown = localized(tab:AddDropdown({
                 Title = EZ_Locale.MinimizeMode, Description = EZ_Locale.MinimizeModeDesc,
                 Values = { "Fade", "Shrink" }, Default = EZ_Window.MinimizeMode == "shrink" and "Shrink" or "Fade",
