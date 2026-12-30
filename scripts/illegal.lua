@@ -1,4 +1,25 @@
-local IS_Eazy = loadstring(game:HttpGet("https://raw.githubusercontent.com/i-arr/illegalSoccer/main/external/eazyuilib/eazyui.lua"))()
+local IS_EazyUrl = "https://raw.githubusercontent.com/i-arr/illegalSoccer/main/external/eazyuilib/eazyui.lua"
+local IS_EazyFetchOk, IS_EazySource = pcall(function()
+    return game:HttpGet(IS_EazyUrl)
+end)
+if not IS_EazyFetchOk or type(IS_EazySource) ~= "string" or #IS_EazySource == 0 then
+    warn("Illegal Soccer: failed to download the UI library: " .. tostring(IS_EazySource))
+    return
+end
+if type(loadstring) ~= "function" then
+    warn("Illegal Soccer: this executor does not support loadstring.")
+    return
+end
+local IS_EazyChunk, IS_EazyCompileError = loadstring(IS_EazySource)
+if type(IS_EazyChunk) ~= "function" then
+    warn("Illegal Soccer: failed to compile the UI library: " .. tostring(IS_EazyCompileError))
+    return
+end
+local IS_EazyLoadOk, IS_Eazy = pcall(IS_EazyChunk)
+if not IS_EazyLoadOk or type(IS_Eazy) ~= "table" or type(IS_Eazy.CreateWindow) ~= "function" then
+    warn("Illegal Soccer: failed to initialize the UI library: " .. tostring(IS_Eazy))
+    return
+end
 local IS_Version = "1.3.1"
 local IS_UIVersion = IS_Eazy.Version
 
@@ -155,16 +176,14 @@ local function IS_Humanoid(character)
 end
 
 local function IS_Require(obj)
-    local ok, value = pcall(require, obj)
-    if ok then return value end
-    local done, spawnedOk, spawnedValue = false, false, nil
+    local done, requireOk, requireValue = false, false, nil
     task.spawn(function()
-        spawnedOk, spawnedValue = pcall(require, obj)
+        requireOk, requireValue = pcall(require, obj)
         done = true
     end)
     local deadline = os.clock() + 30
     while not done and os.clock() < deadline do task.wait(0.02) end
-    if done and spawnedOk then return spawnedValue end
+    if done and requireOk then return requireValue end
     return nil
 end
 
@@ -207,14 +226,33 @@ local IS_ModulePaths = {
 }
 
 local IS_OldCore = IS_Shared.Modules and IS_Shared.Modules.KickCore
-for name, path in pairs(IS_ModulePaths) do
-    IS_M[name] = IS_LoadModule(path)
+local IS_ModuleLoadState = {
+    Total = 0,
+    Pending = 0,
+    Ready = false,
+    NotifyOnComplete = false,
+    OnComplete = nil,
+}
+for _ in pairs(IS_ModulePaths) do
+    IS_ModuleLoadState.Total = IS_ModuleLoadState.Total + 1
 end
-if IS_OldCore ~= IS_M.KickCore then
-    IS_Shared.CurveHooked = false
-    IS_Shared.CurveSchema = nil
-end
-IS_Shared.Modules = IS_M
+IS_ModuleLoadState.Pending = IS_ModuleLoadState.Total
+
+task.defer(function()
+    for moduleName, modulePath in pairs(IS_ModulePaths) do
+        local ok, module = pcall(IS_LoadModule, modulePath)
+        if ok then
+            IS_M[moduleName] = module
+        else
+            warn("Illegal Soccer: failed to load game module " .. moduleName .. ": " .. tostring(module))
+        end
+        IS_ModuleLoadState.Pending = IS_ModuleLoadState.Pending - 1
+    end
+    IS_ModuleLoadState.Ready = true
+    if IS_ModuleLoadState.OnComplete then
+        task.defer(IS_ModuleLoadState.OnComplete)
+    end
+end)
 
 local IS_Slide = {
     delay = 0, active = 0, total = 0,
@@ -3857,16 +3895,46 @@ local function IS_Unload()
 end
 
 IS_Shared.CurveResolve = IS_ResolveCurve
-IS_LoadSlide()
-IS_InstallCurveHook()
-if IS_Config.FlickShot and not IS_InstallFlickHook() then
-    IS_Config.FlickShot = false
+
+local function IS_OnModulesLoaded()
+    if not IS_Running then return end
+    if IS_OldCore ~= IS_M.KickCore then
+        IS_Shared.CurveHooked = false
+        IS_Shared.CurveSchema = nil
+    end
+    IS_Shared.Modules = IS_M
+    IS_Shared.CurveResolve = IS_ResolveCurve
+    IS_LoadSlide()
+    IS_InstallCurveHook()
+    if IS_Config.FlickShot and not IS_InstallFlickHook() then
+        IS_Config.FlickShot = false
+    end
+    if IS_Slide.ready then
+        IS_ConnectAttackWatch()
+        IS_ConnectDodgeSignal()
+    end
+    GKConnectObservers()
+
+    if IS_Shared.CurveHooked and IS_Shared.CurveSchema ~= IS_CurveSchema then
+        IS_Notify("Illegal Soccer", "Rejoin once to refresh the curve hook.", "Warning", 8)
+    end
+    if IS_ModuleLoadState.NotifyOnComplete then
+        local loaded = 0
+        for _, module in pairs(IS_M) do
+            if type(module) == "table" then loaded = loaded + 1 end
+        end
+        if loaded == IS_ModuleLoadState.Total then
+            IS_Notify("Illegal Soccer", "Game modules loaded.", "Success", 3)
+        else
+            IS_Notify("Illegal Soccer", "Panel is ready; some game modules were not found. Some features may be unavailable.", "Warning", 8)
+        end
+    end
 end
-if IS_Slide.ready then
-    IS_ConnectAttackWatch()
-    IS_ConnectDodgeSignal()
+
+IS_ModuleLoadState.OnComplete = IS_OnModulesLoaded
+if IS_ModuleLoadState.Ready then
+    task.defer(IS_OnModulesLoaded)
 end
-GKConnectObservers()
 
 IS_Track(IS_UserInput.InputBegan:Connect(function(input, processed)
     if not IS_Running or processed or not GK.Enabled then return end
@@ -3907,21 +3975,28 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     pcall(GKTick, dt)
 end))
 
-IS_Window = IS_Eazy:CreateWindow({
-    Name = "Illegal Soccer",
-    LogoUrl = "https://i.pinimg.com/736x/9b/72/aa/9b72aa8439f3671185507b674b76d0e5.jpg",
-    Size = UDim2.fromOffset(580, 460),
-    MinimizeKey = Enum.KeyCode.RightShift,
-    ConfigId = "IS_Hub_v3",
-    AutoLoad = true,
-    NotifyPosition = "BottomRight",
-    LoadingTitle = "Illegal Soccer",
-    LoadingSubtitle = "Starting Illegal Soccer...",
-    LoadingDuration = 0.35,
-})
+local IS_WindowOk, IS_WindowResult = pcall(function()
+    return IS_Eazy:CreateWindow({
+        Name = "Illegal Soccer",
+        LogoUrl = "https://i.pinimg.com/736x/9b/72/aa/9b72aa8439f3671185507b674b76d0e5.jpg",
+        Size = UDim2.fromOffset(580, 460),
+        MinimizeKey = Enum.KeyCode.RightShift,
+        ConfigId = "IS_Hub_v3",
+        AutoLoad = true,
+        NotifyPosition = "BottomRight",
+        LoadingTitle = "Illegal Soccer",
+        LoadingSubtitle = "Starting Illegal Soccer...",
+        LoadingDuration = 0.35,
+    })
+end)
+if not IS_WindowOk then
+    warn("Illegal Soccer: failed to create the UI window: " .. tostring(IS_WindowResult))
+    return
+end
+IS_Window = IS_WindowResult
 
 if type(IS_Window) ~= "table" or type(IS_Window.AddTab) ~= "function" then
-    IS_Notify("Illegal Soccer", "UI failed to open.", "Error", 8)
+    warn("Illegal Soccer: the UI library returned an invalid window.")
     return
 end
 
@@ -4248,15 +4323,20 @@ IS_Env.IS_HubCleanup = IS_Unload
 IS_Env.IS_Unload = IS_Unload
 
 task.defer(function()
-    IS_InstallCurveHook()
-    if IS_Config.FlickShot and not IS_InstallFlickHook() then
-        IS_Config.FlickShot = false
-    end
     if IS_Config.GoalESP and not IS_GoalEsp.on then IS_GoalEspSet(true) end
 end)
 
-if IS_Shared.CurveHooked and IS_Shared.CurveSchema ~= IS_CurveSchema then
-    IS_Notify("Illegal Soccer", "Rejoin once to refresh the curve hook.", "Warning", 8)
+if IS_ModuleLoadState.Ready then
+    local loaded = 0
+    for _, module in pairs(IS_M) do
+        if type(module) == "table" then loaded = loaded + 1 end
+    end
+    if loaded == IS_ModuleLoadState.Total then
+        IS_Notify("Illegal Soccer", "v" .. IS_Version .. " loaded successfully", "Success", 3)
+    else
+        IS_Notify("Illegal Soccer", "Panel is ready; some game modules were not found. Some features may be unavailable.", "Warning", 8)
+    end
+else
+    IS_ModuleLoadState.NotifyOnComplete = true
+    IS_Notify("Illegal Soccer", "Panel is ready; loading game modules...", "Info", 5)
 end
-
-IS_Notify("Illegal Soccer", "v" .. IS_Version .. " loaded successfully", "Success", 3)
