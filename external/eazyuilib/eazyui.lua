@@ -61,7 +61,7 @@ local EZ_Locale = {
     ClearAutoload = "Clear Autoload", ClearAutoloadDesc = "Back to loading default",
     DeleteConfig = "Delete Config", DeleteConfigDesc = "Delete the selected config",
     ResetDefaults = "Reset to Defaults", ResetDefaultsDesc = "Reset and save the default settings",
-    MinimizeKey = "Minimize Key", MinimizeKeyDesc = "Key to hide/show the hub",
+    MinimizeKey = "Minimize Key", MinimizeKeyDesc = "Key to hide/show the window",
     MinimizeMode = "Minimize Mode", MinimizeModeDesc = "How the window hides when minimized",
     Transparency = "Window Transparency", TransparencyDesc = "Adjust UI transparency (0-90%)",
     Theme = "Theme", ThemeDesc = "Change the UI theme",
@@ -3497,8 +3497,8 @@ function EZ_Startup.ShowLoadingScreen(title, subtitle, duration)
     EZ_Animate(letter, fadeInfo, { [fadeProp] = 0 }):Play()
     EZ_Animate(titleLabel, fadeInfo, { TextTransparency = 0 }):Play()
     EZ_Animate(subLabel, fadeInfo, { TextTransparency = 0 }):Play()
-    local loadingDuration = tonumber(duration) or 2
-    if loadingDuration ~= loadingDuration then loadingDuration = 2 end
+    local loadingDuration = tonumber(duration) or 0.35
+    if loadingDuration ~= loadingDuration then loadingDuration = 0.35 end
     local loadingEnd = tick() + math.max(0, loadingDuration)
     while not EZ_Destroyed and gui.Parent do
         local remaining = loadingEnd - tick()
@@ -4414,7 +4414,7 @@ function EZ:CreateWindow(options)
     EZ_LoadLogo(options)
 
     if options.LoadingTitle then
-        EZ_Startup.ShowLoadingScreen(options.LoadingTitle, options.LoadingSubtitle or "", options.LoadingDuration or 2)
+        EZ_Startup.ShowLoadingScreen(options.LoadingTitle, options.LoadingSubtitle or "", options.LoadingDuration or 0.35)
         if EZ_Destroyed then return nil, "Library was destroyed" end
     end
     if options.Discord and options.Discord.Enabled then

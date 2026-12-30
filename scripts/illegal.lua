@@ -1,5 +1,5 @@
 local IS_Eazy = loadstring(game:HttpGet("https://raw.githubusercontent.com/i-arr/illegalSoccer/main/external/eazyuilib/eazyui.lua"))()
-local IS_Version = "1.3.0"
+local IS_Version = "1.3.1"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -3852,7 +3852,7 @@ local function IS_Unload()
     IS_Shared.Restores = {}
     IS_Env.IS_HubCleanup = nil
     IS_Env.IS_Unload = nil
-    IS_Notify("Illegal Soccer Hub", "Unloaded.", "Success", 3)
+    IS_Notify("Illegal Soccer", "Unloaded.", "Success", 3)
     task.delay(0.4, function() pcall(function() IS_Window:Destroy() end) end)
 end
 
@@ -3908,21 +3908,20 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
 end))
 
 IS_Window = IS_Eazy:CreateWindow({
-    Name = "Illegal Soccer Hub",
-    SubTitle = "by i-arr",
+    Name = "Illegal Soccer",
     LogoUrl = "https://i.pinimg.com/736x/9b/72/aa/9b72aa8439f3671185507b674b76d0e5.jpg",
     Size = UDim2.fromOffset(580, 460),
     MinimizeKey = Enum.KeyCode.RightShift,
     ConfigId = "IS_Hub_v3",
     AutoLoad = true,
     NotifyPosition = "BottomRight",
-    LoadingTitle = "Illegal Soccer Hub",
-    LoadingSubtitle = "Loading Illegal Soccer Hub...",
-    LoadingDuration = 1.2,
+    LoadingTitle = "Illegal Soccer",
+    LoadingSubtitle = "Starting Illegal Soccer...",
+    LoadingDuration = 0.35,
 })
 
 if type(IS_Window) ~= "table" or type(IS_Window.AddTab) ~= "function" then
-    IS_Notify("Illegal Soccer Hub", "UI failed to open.", "Error", 8)
+    IS_Notify("Illegal Soccer", "UI failed to open.", "Error", 8)
     return
 end
 
@@ -4233,7 +4232,7 @@ IS_Tabs.Server:AddButton({
 IS_Tabs.Settings:AddSection({ Title = "misc" })
 IS_Tabs.Settings:AddButton({
     Title = "Unload",
-    Description = "Stops every feature and closes the hub",
+    Description = "Stops every feature and closes the panel",
     ButtonText = "Unload",
     Callback = IS_Unload,
 })
@@ -4257,7 +4256,7 @@ task.defer(function()
 end)
 
 if IS_Shared.CurveHooked and IS_Shared.CurveSchema ~= IS_CurveSchema then
-    IS_Notify("Illegal Soccer Hub", "Rejoin once to refresh the curve hook.", "Warning", 8)
+    IS_Notify("Illegal Soccer", "Rejoin once to refresh the curve hook.", "Warning", 8)
 end
 
-IS_Notify("Illegal Soccer Hub", "v" .. IS_Version .. " loaded successfully", "Success", 3)
+IS_Notify("Illegal Soccer", "v" .. IS_Version .. " loaded successfully", "Success", 3)
