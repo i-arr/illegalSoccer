@@ -1,5 +1,5 @@
 local IS_Eazy = loadstring(game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"))()
-local IS_Version = "1.3.1"
+local IS_Version = "1.4.0"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -74,6 +74,7 @@ local IS_Defaults = {
     CurveNearGoal = false,
     CurveNearGoalRange = IS_Tune.NearGoalDefault,
     AutoDribble = false,
+    AutoIntercept = false,
     GoalESP = false,
     FlickShot = false,
     FlickRandomSide = true,
@@ -200,6 +201,8 @@ local IS_ModulePaths = {
     SlideTackle = "Modules.Actions.SlideTackle",
     Hitboxes = "Modules.Gameplay.HitboxSettings",
     Renderer = "Client.Gameplay.Ball.Renderer",
+    Physics = "Modules.Ball.Physics",
+    Movement = "Client.Gameplay.Player.Movement",
     Controllers = "Modules.Characters.CharacterControllers",
     BarricadeStrikes = "Modules.Items.BarricadeStrikes",
 }
@@ -629,6 +632,355 @@ IS_GetAttackGoal = function()
         if practiceGoal then return practiceGoal end
     end
     return IS_MatchGoalPart()
+end
+
+local GK
+local IS_AutoIntercept = {
+    nextScan = 0,
+    nextJumpAt = 0,
+    nextShotAt = 0,
+    jump = nil,
+    ballKey = nil,
+    engaged = false,
+    engagedUntil = 0,
+    lastLaunchAt = 0,
+    shooting = false,
+    kickInput = nil,
+    inputFallback = false,
+    warned = {},
+}
+
+IS_AutoIntercept.Warn = function(key, message)
+    if IS_AutoIntercept.warned[key] then return end
+    IS_AutoIntercept.warned[key] = true
+    IS_Notify("Auto Intercept", message, "Warning", 6)
+end
+
+IS_AutoIntercept.ReleaseInput = function()
+    local kickInput = IS_AutoIntercept.kickInput
+    IS_AutoIntercept.kickInput = nil
+    if kickInput and IS_M.ShootClient and type(IS_M.ShootClient.HandleInputEnded) == "function" then
+        if type(kickInput) == "table" then
+            pcall(function() kickInput.UserInputState = Enum.UserInputState.End end)
+        end
+        pcall(IS_M.ShootClient.HandleInputEnded, kickInput)
+    end
+    if IS_AutoIntercept.inputFallback then
+        local camera = IS_Workspace.CurrentCamera
+        local position = camera and Vector2.new(camera.ViewportSize.X * 0.5, camera.ViewportSize.Y * 0.5) or Vector2.zero
+        pcall(function()
+            IS_VirtualUser:Button1Up(position, camera and camera.CFrame or CFrame.identity)
+        end)
+        local ok, inputManager = pcall(game.GetService, game, "VirtualInputManager")
+        if ok and inputManager and type(inputManager.SendMouseButtonEvent) == "function" then
+            pcall(function()
+                inputManager:SendMouseButtonEvent(position.X, position.Y, 0, false, game, 0)
+            end)
+        end
+        IS_AutoIntercept.inputFallback = false
+    end
+    IS_AutoIntercept.shooting = false
+end
+
+IS_AutoIntercept.SendInput = function()
+    local controls, client = IS_M.Controls, IS_M.ShootClient
+    if controls and type(controls.IsAvailable) == "function" then
+        local okAvailable, available = pcall(controls.IsAvailable, "Kick")
+        if okAvailable and available ~= true then return false end
+    end
+    if controls and type(controls.CreateInput) == "function"
+        and client and type(client.HandleInputBegan) == "function"
+        and type(client.HandleInputEnded) == "function" then
+        local okInput, input = pcall(controls.CreateInput, "Kick")
+        if okInput and input then
+            if type(input) == "table" and input.UserInputState == nil then
+                pcall(function() input.UserInputState = Enum.UserInputState.Begin end)
+            end
+            local okBegan = pcall(client.HandleInputBegan, input)
+            if okBegan then
+                IS_AutoIntercept.kickInput = input
+                IS_AutoIntercept.inputFallback = false
+                return true
+            end
+        end
+    end
+
+    local camera = IS_Workspace.CurrentCamera
+    if not camera then return false end
+    local position = Vector2.new(camera.ViewportSize.X * 0.5, camera.ViewportSize.Y * 0.5)
+    local ok = pcall(function()
+        IS_VirtualUser:CaptureController()
+        IS_VirtualUser:Button1Down(position, camera.CFrame)
+    end)
+    if ok then
+        IS_AutoIntercept.inputFallback = true
+        return true
+    end
+
+    local okManager, inputManager = pcall(game.GetService, game, "VirtualInputManager")
+    if okManager and inputManager and type(inputManager.SendMouseButtonEvent) == "function" then
+        local okSend = pcall(function()
+            inputManager:SendMouseButtonEvent(position.X, position.Y, 0, true, game, 0)
+        end)
+        if okSend then
+            IS_AutoIntercept.inputFallback = true
+            return true
+        end
+    end
+    return false
+end
+
+IS_AutoIntercept.Shoot = function(ballPosition)
+    local state = IS_AutoIntercept
+    if state.shooting or os.clock() < state.nextShotAt or IS_LocalCharging() then return false end
+    if IS_UserInput:GetFocusedTextBox() then return false end
+
+    local goal = IS_GetAttackGoal()
+    if not goal then
+        IS_AutoIntercept.Warn("goal", "Could not find the attacking goal; auto-shoot is paused.")
+        return false
+    end
+    local target = goal.Position + goal.CFrame.UpVector * math.clamp(goal.Size.Y * 0.12, 0.5, 2)
+    local direction = target - ballPosition
+    if direction.Magnitude < 0.001 then return false end
+    if not (IS_M.Aim and type(IS_M.Aim.SetDirection) == "function") then
+        IS_AutoIntercept.Warn("aim", "The game aim module is unavailable; auto-shoot is paused.")
+        return false
+    end
+
+    local aimed = pcall(function()
+        IS_M.Aim.SetDirection(direction.Unit)
+        if IS_M.ShootClient and type(IS_M.ShootClient.UpdateAim) == "function" then
+            IS_M.ShootClient.UpdateAim()
+        end
+    end)
+    if not aimed then
+        IS_AutoIntercept.Warn("aim-call", "Could not set the shot direction; auto-shoot is paused.")
+        return false
+    end
+    if not IS_AutoIntercept.SendInput() then
+        IS_AutoIntercept.Warn("input", "This executor could not simulate the game's kick input.")
+        return false
+    end
+
+    state.shooting = true
+    state.nextShotAt = os.clock() + 1
+    state.engaged = false
+    task.delay(0.18, IS_AutoIntercept.ReleaseInput)
+    return true
+end
+
+IS_AutoIntercept.Contains = function(rootFrame, ballPosition, radius)
+    local hitboxes = IS_M.Hitboxes
+    local box = hitboxes and hitboxes.AirReceive
+    if box and typeof(box.Size) == "Vector3" and typeof(box.CFrameOffset) == "CFrame" then
+        local frame = rootFrame * box.CFrameOffset
+        local localPoint = frame:PointToObjectSpace(ballPosition)
+        local half = box.Size * 0.5 + Vector3.new(radius, radius, radius)
+        return math.abs(localPoint.X) <= half.X
+            and math.abs(localPoint.Y) <= half.Y
+            and math.abs(localPoint.Z) <= half.Z
+    end
+    return (rootFrame.Position - ballPosition).Magnitude <= 4.5
+end
+
+IS_AutoIntercept.UpdateJump = function()
+    local jump = IS_AutoIntercept.jump
+    if not jump then return end
+    if jump.character ~= IS_LocalPlayer.Character or not jump.root.Parent then
+        pcall(IS_M.Movement.ReleaseJump)
+        IS_AutoIntercept.jump = nil
+        return
+    end
+
+    local root = jump.root
+    local humanoid = jump.humanoid
+    local okLanded, landed = pcall(IS_M.Controllers.IsLanded, jump.character, humanoid)
+    if root.AssemblyLinearVelocity.Y > 2 and root.Position.Y > jump.initialY + 0.35
+        and not (okLanded and landed) then
+        if not jump.airborne then
+            jump.airborne = true
+            jump.launchedAt = os.clock()
+            IS_AutoIntercept.lastLaunchAt = jump.launchedAt
+        end
+        pcall(IS_M.Movement.ReleaseJump)
+    elseif not jump.airborne and os.clock() - jump.requestedAt > 0.35 then
+        pcall(IS_M.Movement.ReleaseJump)
+        IS_AutoIntercept.jump = nil
+    elseif jump.airborne and okLanded and landed then
+        IS_AutoIntercept.jump = nil
+    end
+end
+
+IS_AutoIntercept.Plan = function(root, humanoid, state, world, timestamp, radius)
+    local physics = IS_M.Physics
+    local movement = root.AssemblyLinearVelocity
+    if IS_M.Controllers and type(IS_M.Controllers.GetLocomotionVelocity) == "function" then
+        local okVelocity, velocity = pcall(IS_M.Controllers.GetLocomotionVelocity, IS_LocalPlayer.Character, humanoid)
+        if okVelocity and typeof(velocity) == "Vector3" then movement = velocity end
+    end
+    movement = IS_Flat(movement)
+
+    local jumpSpeed = humanoid.UseJumpPower and humanoid.JumpPower
+        or math.sqrt(math.max(0, 2 * IS_Workspace.Gravity * humanoid.JumpHeight))
+    local gravity = IS_Workspace.Gravity
+    if not (IS_Finite(jumpSpeed) and jumpSpeed > 0 and IS_Finite(gravity) and gravity > 0) then return nil end
+
+    local origin = state.Position
+    local offset = root.Position - origin
+    if offset.Magnitude < 0.001 then return 0 end
+    local relativeVelocity = state.Velocity - movement
+    if relativeVelocity:Dot(offset.Unit) <= 0.25 then return nil end
+
+    local startState = state
+    local bufferA, bufferB = {}, {}
+    local bestContact, bestJumpAt
+    local horizon, sampleStep, jumpStep = 0.88, 0.04, 0.04
+    local jumpFlight = 2 * jumpSpeed / gravity
+    for index = 1, math.floor(horizon / sampleStep) do
+        local time = index * sampleStep
+        local output = index % 2 == 1 and bufferA or bufferB
+        local okSample, predicted = pcall(physics.GetStateAtTime, startState, timestamp + time, world, output)
+        if not okSample or type(predicted) ~= "table" or typeof(predicted.Position) ~= "Vector3" then break end
+        if predicted.Mode == "Resting" then break end
+
+        local rootBase = root.CFrame + movement * time
+        local latestJump = math.floor(time / jumpStep) * jumpStep
+        for jumpAt = 0, latestJump, jumpStep do
+            local elapsed = time - jumpAt
+            if elapsed <= jumpFlight then
+                local rise = math.max(0, jumpSpeed * elapsed - 0.5 * gravity * elapsed * elapsed)
+                local rootFrame = rootBase + Vector3.new(0, rise, 0)
+                if IS_AutoIntercept.Contains(rootFrame, predicted.Position, radius) then
+                    if not bestContact or time < bestContact - sampleStep * 0.5
+                        or (math.abs(time - bestContact) <= sampleStep * 0.5 and jumpAt > bestJumpAt) then
+                        bestContact, bestJumpAt = time, jumpAt
+                    end
+                end
+            end
+        end
+        if bestContact and time > bestContact + sampleStep then break end
+    end
+    if bestContact then return math.max(0, bestJumpAt), bestContact end
+    return nil
+end
+
+IS_AutoIntercept.Tick = function()
+    local state = IS_AutoIntercept
+    if not IS_Running or not IS_Config.AutoIntercept then return end
+    IS_AutoIntercept.UpdateJump()
+    local now = os.clock()
+    if now < state.nextScan then return end
+    state.nextScan = now + 0.04
+
+    local character = IS_LocalPlayer.Character
+    local humanoid = IS_Humanoid(character)
+    local root = IS_Root(character)
+    if not (character and humanoid and root) or humanoid.Health <= 0 or GK.Enabled then
+        state.engaged = false
+        return
+    end
+    local match = IS_M.Match
+    if match and type(match.IsGoalkeeperCharacter) == "function" then
+        local okKeeper, isKeeper = pcall(match.IsGoalkeeperCharacter, character)
+        if okKeeper and isKeeper then
+            state.engaged = false
+            return
+        end
+    end
+
+    local renderer, physics = IS_M.Renderer, IS_M.Physics
+    if not (renderer and type(renderer.GetAuthoritativeMovementState) == "function"
+        and type(renderer.GetOwnedUserId) == "function"
+        and physics and type(physics.GetStateAtTime) == "function"
+        and IS_M.Movement and type(IS_M.Movement.Jump) == "function"
+        and IS_M.Controllers and type(IS_M.Controllers.IsLanded) == "function") then
+        IS_AutoIntercept.Warn("modules", "Ball physics or jump modules are unavailable in this game build.")
+        return
+    end
+
+    local okOwner, owner = pcall(renderer.GetOwnedUserId)
+    if not okOwner then return end
+    local okState, ballState, world = pcall(renderer.GetAuthoritativeMovementState)
+    if not (okState and type(ballState) == "table" and world
+        and typeof(ballState.Position) == "Vector3" and typeof(ballState.Velocity) == "Vector3") then
+        return
+    end
+    local okTime, serverTime = pcall(function() return IS_Workspace:GetServerTimeNow() end)
+    if not (okTime and IS_Finite(serverTime)) then return end
+    local timestamp = serverTime
+    if IS_Finite(ballState.UpdatedAt) then timestamp = math.max(timestamp, ballState.UpdatedAt) end
+    local okCurrent, current = pcall(physics.GetStateAtTime, ballState, timestamp, world, {})
+    if not (okCurrent and type(current) == "table"
+        and typeof(current.Position) == "Vector3" and typeof(current.Velocity) == "Vector3") then return end
+
+    local okBallId, ballId = pcall(renderer.GetMatchBallId)
+    local ballKey = tostring(okBallId and ballId or ballState.ActionId or "match-ball")
+    if state.ballKey ~= ballKey then
+        state.ballKey = ballKey
+        state.engaged = false
+        state.lastLaunchAt = 0
+    end
+    if owner ~= nil and owner ~= IS_LocalPlayer.UserId then
+        state.engaged = false
+        return
+    end
+
+    local radius = current.Radius
+    if not IS_Finite(radius) or radius <= 0 then
+        radius = physics.BallRadius
+    end
+    if not IS_Finite(radius) or radius <= 0 then radius = 1 end
+    local distance = (current.Position - root.Position).Magnitude
+    if state.engaged and now > state.engagedUntil then state.engaged = false end
+    local touchedAfterJump = state.lastLaunchAt > 0 and now - state.lastLaunchAt >= 0.08
+        and now - state.lastLaunchAt < 1.2 and distance <= radius + 3
+    if state.engaged and (owner == IS_LocalPlayer.UserId or touchedAfterJump) then
+        if IS_AutoIntercept.Shoot(current.Position) then
+            state.engaged = false
+        end
+        return
+    end
+    if owner == IS_LocalPlayer.UserId then return end
+    if state.jump or now < state.nextJumpAt or IS_LocalCharging() then return end
+
+    local okLanded, landed = pcall(IS_M.Controllers.IsLanded, character, humanoid)
+    if not (okLanded and landed == true) then return end
+    local delay, contact = IS_AutoIntercept.Plan(root, humanoid, current, world, timestamp, radius)
+    if delay == nil or contact == nil then return end
+    if delay > 0.06 then return end
+    local okJump, requested = pcall(IS_M.Movement.Jump)
+    state.nextJumpAt = now + 0.8
+    if not (okJump and requested) then
+        pcall(IS_M.Movement.ReleaseJump)
+        IS_AutoIntercept.Warn("jump", "The game rejected the automatic jump request.")
+        return
+    end
+    state.engaged = true
+    state.engagedUntil = now + math.max(1, contact + 0.75)
+    state.jump = {
+        requestedAt = now,
+        initialY = root.Position.Y,
+        character = character,
+        humanoid = humanoid,
+        root = root,
+    }
+end
+
+IS_AutoIntercept.Set = function(enabled)
+    local state = IS_AutoIntercept
+    IS_Config.AutoIntercept = enabled == true
+    if IS_Config.AutoIntercept then
+        state.nextScan = 0
+        state.warned = {}
+        return
+    end
+    state.engaged = false
+    if state.jump then
+        pcall(function() IS_M.Movement.ReleaseJump() end)
+        state.jump = nil
+    end
+    if state.shooting then IS_AutoIntercept.ReleaseInput() end
 end
 
 local function IS_FlickBallOrigin()
@@ -1668,7 +2020,7 @@ IS_DribbleTick = function(immediate)
 end
 
 
-local GK = { Enabled = false, Detail = "", Loaded = false }
+GK = { Enabled = false, Detail = "", Loaded = false }
 local GKM = {}
 local GKS = {
     nextActionAt = 0, nextPlanAt = 0, nextJumpAt = 0,
@@ -3846,6 +4198,7 @@ end
 
 local function IS_Unload()
     if not IS_Running then return end
+    IS_AutoIntercept.Set(false)
     IS_Running = false
     IS_Config.AutoDribble = false
     IS_Config.CurveAssist = false
@@ -3951,6 +4304,11 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     pcall(IS_FlickTick)
     pcall(IS_GoalEspTick)
     pcall(IS_DribbleTick, false)
+    local okIntercept, interceptError = pcall(IS_AutoIntercept.Tick)
+    if not okIntercept then
+        IS_AutoIntercept.Set(false)
+        IS_AutoIntercept.Warn("runtime", "Disabled after an error: " .. tostring(interceptError))
+    end
     pcall(GKTick, dt)
 end))
 
@@ -3994,7 +4352,7 @@ IS_Tabs.Main:AddParagraph({
 IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })
@@ -4019,6 +4377,13 @@ IS_Tabs.Striker:AddToggle({
 })
 
 IS_Tabs.Striker:AddSection({ Title = "shooting" })
+IS_Tabs.Striker:AddToggle({
+    Title = "Auto Intercept",
+    Description = "Predicts an incoming free ball, jumps to intercept, then shoots toward the attacking goal",
+    Flag = "IS_AutoIntercept",
+    Default = IS_Config.AutoIntercept,
+    Callback = IS_AutoIntercept.Set,
+})
 IS_Tabs.Striker:AddToggle({
     Title = "Curved shots",
     Description = "Bends the ball at full strength when you shoot",
