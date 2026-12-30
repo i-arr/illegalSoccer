@@ -1,0 +1,66 @@
+{
+  "github": "https://github.com/i-arr/illegalSoccer",
+  "scripts": [
+    {
+      "id": "is",
+      "name": "Illegal Soccer Hub",
+      "game": "Illegal Soccer",
+      "placeIds": [
+        "126987974021910",
+        "102433846300648"
+      ],
+      "version": "1.3.0",
+      "working": true,
+      "lastUpdated": "2026-12-30",
+      "available": true,
+      "description": "Utility suite for Illegal Soccer. Infinite stamina, curved shots with manual priority and an optional near-goal range, Flick Shot that fakes one side and snaps to the opposite corner, goal ESP, instant auto dribble and a fully reworked Auto GK with barricade handling, emergency dives and redirect prediction.",
+      "loadstring": "loadstring(game:HttpGet('https://raw.githubusercontent.com/i-arr/illegalSoccer/main/scripts/illegal.lua'))()",
+      "tags": [
+        "Utility",
+        "Combat",
+        "Stamina",
+        "Shooting",
+        "Goalkeeper"
+      ],
+      "features": [
+        "Infinite Stamina (Native Bypass + Fallback)",
+        "Curved Shots",
+        "Flick Shot",
+        "Goal ESP",
+        "Auto Dribble (Instant dodge)",
+        "Auto GK (Smooth positioning and dives)",
+        "Keeper Barricade Detection, Detour & Unstick",
+        "Emergency Dive (Point-blank shots)",
+        "Redirect & Deflection Prediction",
+        "Rush carrier",
+        "Keybinds (Auto Dribble, Flick Shot, Auto GK)",
+        "Anti-AFK",
+        "Server Hop & Rejoin"
+      ],
+      "changelog": [
+        "v1.3.0: Fixed Anti-Redirect, Far-Away Shot Overshoot and Walk-In Positioning. Stopped Auto GK diving on teammate backpasses. Fixed near-range up/down shot detection and vertical dive assist. Added anti-flying jump protection for jetpack, shotgun, bazooka, grapple and sledgehammer. Synced the shot solver with live movement and side-spin velocity. Fixed partial-charge and airborne downward-shot aim, and updated shot velocity arguments for the current game.",
+        "v1.2.1: Added Flick Shot: fakes one side while charging and snaps the shot to the opposite corner, with fake side and random fake side options. Added Goal ESP. Added Curved Only Near Goal option. Added keybinds for Auto Dribble (Z), Flick Shot (X) and Auto GK (G).",
+        "v1.2.0: Added barricade detection, detour and unstick for the keeper, emergency dive for point-blank shots, own ball-crossing prediction for redirects, keeper UI (rush carrier, rush range, auto position), manual curve priority (fixed not curving manually), infinite stamina fallback, cleanup of old connections on reload. Fixed keeper moving in stutters, robotic stop/start movement, manual curve being overridden, keeper getting stuck on barricades, keeper not diving close to goal and missed close redirects. Improved keeper depth tracking and movement response.",
+        "v1.1.1: Added Auto GK",
+        "v1.0.0: Initial release, Infinite Stamina via native game module, Instant Auto Dribble, Curved Shots aiming for the corners."
+      ]
+    }
+  ],
+  "roadmap": {
+    "developing": [
+      "Arsenal"
+    ],
+    "planned": [
+      "99 Nights In the Forest",
+      "Fisch",
+      "Steal a Brainrot",
+      "Rivals",
+      "BedWars",
+      "Fish It",
+      "Volleyball Legends",
+      "Dandy's World",
+      "Project Slayers 2",
+      "Pressure"
+    ]
+  }
+}
