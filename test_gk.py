@@ -307,7 +307,7 @@ test("module validator reports an invalid export table", function()
     assert(string.find(reason, "Invalid module table", 1, true), "validation omitted the module failure")
 end)
 
-test("module validator accepts zero dive distance and reports exact bad field", function()
+test("module validator accepts zero dive distance and tolerates optional negative timing", function()
     local baseDiveConstants = {
         Distance = 0,
         InitialVerticalVelocity = 0,
@@ -349,8 +349,35 @@ test("module validator accepts zero dive distance and reports exact bad field", 
     badConstants.RepeatDelaySeconds = -0.1
     local invalidValidate = compileFunction(VALIDATE_SOURCE, "GKValidateModules", environment(badConstants))
     local invalid, invalidReason = invalidValidate()
-    assert(not invalid and string.find(invalidReason, "Constants.RepeatDelaySeconds", 1, true),
-        "validator omitted the exact invalid Constants field")
+    assert(invalid and invalidReason == nil,
+        "optional repeat delay field blocked module load despite runtime fallback")
+end)
+
+test("module validator tolerates missing dive constants", function()
+    local environment = {
+        GKM = {
+            Ragdoll = { IsLocallyRagdolled = function() return false end },
+            Dive = {},
+            Physics = { BallRadius = 0.4 },
+            Prediction = { Constants = { GoalCrossingMaximumPredictionSeconds = 2.5 } },
+            Contacts = { Constants = { ContactPadding = 1.25 } },
+            Hitboxes = {
+                AirReceive = { Size = { X = 4, Y = 4, Z = 4 }, CFrameOffset = { _CFrame = true } },
+                Receive = { Size = { X = 4, Y = 4, Z = 4 }, CFrameOffset = { _CFrame = true } },
+            },
+        },
+        GKModulePaths = { Dive = "Modules.Actions.GoalkeeperDive" },
+        GKRequiredFunctions = {},
+        GKNum = function(value) return type(value) == "number" and value == value and math.abs(value) < math.huge end,
+        typeof = function(value)
+            if type(value) == "table" and value._CFrame then return "CFrame" end
+            if type(value) == "table" and value.X and value.Y and value.Z then return "Vector3" end
+            return typeof(value)
+        end,
+    }
+    local validate = compileFunction(VALIDATE_SOURCE, "GKValidateModules", environment)
+    local valid, reason = validate()
+    assert(valid and reason == nil, "missing optional dive constants blocked Auto GK: " .. tostring(reason))
 end)
 
 print("GK mock regressions passed")

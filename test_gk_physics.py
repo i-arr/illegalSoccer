@@ -889,6 +889,7 @@ local function diveRequestEnvironment(pending, noFreshSnapshot, noContact)
         end,
         GKPrepareAssist = function() return nil end,
         GKSampleFlight = function() return {} end,
+        GKDiveConstant = function(_, fallback) return fallback end,
         GKInspect = function()
             counts.inspectCalls += 1
             if noContact then return nil end

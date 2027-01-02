@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.24"
+local IS_Version = "1.9.25"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -2227,6 +2227,13 @@ local function GKNum(n)
     return type(n) == "number" and n == n and math.abs(n) < math.huge
 end
 
+local function GKDiveConstant(name, fallback)
+    local constants = GKM.Dive and GKM.Dive.Constants
+    local value = type(constants) == "table" and constants[name]
+    if GKNum(value) then return value end
+    return fallback
+end
+
 local function GKVec(v)
     return typeof(v) == "Vector3" and GKNum(v.X) and GKNum(v.Y) and GKNum(v.Z)
 end
@@ -2318,36 +2325,6 @@ local function GKValidateModules()
     if type(ragdoll.IsLocallyRagdolled) ~= "function" and type(ragdoll.IsEnabled) ~= "function" then
         return false, "Incompatible module " .. GKModulePaths.Ragdoll
             .. ": missing IsLocallyRagdolled/IsEnabled"
-    end
-    if type(GKM.Dive.Constants) ~= "table" then
-        return false, "Incompatible module " .. GKModulePaths.Dive .. ": missing Constants"
-    end
-    for _, name in ipairs({
-        "Distance", "InitialVerticalVelocity", "GravityStudsPerSecondSquared",
-        "HitboxCurveSeconds", "MaximumSaveHeight", "RepeatDelaySeconds", "DurationSeconds",
-    }) do
-        if not GKNum(GKM.Dive.Constants[name]) then
-            return false, "Incompatible module " .. GKModulePaths.Dive .. ": invalid Constants." .. name
-        end
-    end
-    local diveLimits = {
-        { "Distance", GKM.Dive.Constants.Distance, ">=0" },
-        { "InitialVerticalVelocity", GKM.Dive.Constants.InitialVerticalVelocity, "finite" },
-        { "GravityStudsPerSecondSquared", GKM.Dive.Constants.GravityStudsPerSecondSquared, ">=0" },
-        { "HitboxCurveSeconds", GKM.Dive.Constants.HitboxCurveSeconds, ">0" },
-        { "MaximumSaveHeight", GKM.Dive.Constants.MaximumSaveHeight, ">=0" },
-        { "RepeatDelaySeconds", GKM.Dive.Constants.RepeatDelaySeconds, ">=0" },
-        { "DurationSeconds", GKM.Dive.Constants.DurationSeconds, ">0" },
-    }
-    for _, limit in ipairs(diveLimits) do
-        local name, value, constraint = limit[1], limit[2], limit[3]
-        local validValue = constraint == ">=0" and value >= 0
-            or constraint == ">0" and value > 0
-            or constraint == "finite" and true
-        if not validValue then
-            return false, "Incompatible module " .. GKModulePaths.Dive
-                .. ": invalid Constants." .. name .. " (" .. constraint .. ")"
-        end
     end
     if not GKNum(GKM.Physics.BallRadius) or GKM.Physics.BallRadius <= 0 then
         return false, "Incompatible module " .. GKModulePaths.Physics .. ": invalid BallRadius"
@@ -3047,10 +3024,10 @@ end
 local function GKDiveRoot(f, plan, t)
     local elapsed = math.max(0, t - plan.delay)
     local assist = plan.assist
-    local distance = GKM.Dive.Constants.Distance + (assist and assist.ExtraDistance or 0)
+    local distance = GKDiveConstant("Distance", 0) + (assist and assist.ExtraDistance or 0)
     local scale = assist and assist.TravelScale or 1
-    local vertical = assist and assist.InitialVerticalVelocity or GKM.Dive.Constants.InitialVerticalVelocity
-    local gravity = assist and assist.Gravity or GKM.Dive.Constants.GravityStudsPerSecondSquared
+    local vertical = assist and assist.InitialVerticalVelocity or GKDiveConstant("InitialVerticalVelocity", 0)
+    local gravity = assist and assist.Gravity or GKDiveConstant("GravityStudsPerSecondSquared", 0)
     local direction = plan.direction
     if assist and assist.YawRadians ~= 0 then
         direction = GKM.Dive.RotateFlatDirection(direction, assist.YawRadians)
@@ -3120,7 +3097,7 @@ local function GKInspect(f, plan, points, requireContact)
     local isDive = plan.kind == "DIVE" or plan.kind == "JUMP_DIVE"
     local first = isDive and plan.delay or (plan.kind == "JUMP" and plan.queueDelay + GKCfg.sampleStep or 0)
     local last = math.min(f.eta - GKCfg.goalBuffer,
-        isDive and (plan.delay + GKM.Dive.Constants.HitboxCurveSeconds) or GKCfg.diveWindow)
+        isDive and (plan.delay + GKDiveConstant("HitboxCurveSeconds", 0.55)) or GKCfg.diveWindow)
     if plan.kind == "JUMP" and f.gravity > 0 and f.jumpSpeed > 0 then
         last = math.min(last, plan.queueDelay + 2 * f.jumpSpeed / f.gravity)
     end
@@ -3171,7 +3148,7 @@ local function GKInspect(f, plan, points, requireContact)
                     measureMiss = not (dx * dx + dy * dy + dz * dz > threshold * threshold)
                 end
 
-                if measureMiss and (not isDive or relativeHeight <= GKM.Dive.Constants.MaximumSaveHeight) then
+                if measureMiss and (not isDive or relativeHeight <= GKDiveConstant("MaximumSaveHeight", 0)) then
                     local okMiss, miss, localPoint = pcall(GKM.Hitboxes.GetMissVector, r1 * box.CFrameOffset, box, p1)
                     if okMiss and GKVec(miss) then
                         nearest = math.min(nearest, miss.Magnitude)
@@ -3846,7 +3823,7 @@ local function GKRequestDive(f, plan, urgent)
     local commit = GKMakeDive(fresh, "DIVE", 0, plan.name)
     if plan.useAssist then commit.assist = GKPrepareAssist(fresh, commit) end
 
-    local horizon = math.min(GKM.Dive.Constants.HitboxCurveSeconds, fresh.eta - GKCfg.goalBuffer)
+    local horizon = math.min(GKDiveConstant("HitboxCurveSeconds", 0.55), fresh.eta - GKCfg.goalBuffer)
     if horizon <= GKCfg.tiny then return false end
     local flight = GKSampleFlight(fresh, horizon)
     local hit = GKInspect(fresh, commit, flight, true)
@@ -3888,7 +3865,7 @@ local function GKRequestDive(f, plan, urgent)
     GKS.leaseId = GKS.leaseId + 1
     local leaseId = GKS.leaseId
     local lockName = "IS_AutoGK." .. tostring(GKS.leaseId)
-    GKS.nextActionAt = os.clock() + GKM.Dive.Constants.RepeatDelaySeconds
+    GKS.nextActionAt = os.clock() + math.max(0, GKDiveConstant("RepeatDelaySeconds", 0.65))
 
     local ok = pcall(function()
         GKS.lockName = lockName
@@ -3924,7 +3901,8 @@ local function GKRequestDive(f, plan, urgent)
         GKS.pending = {
             id = sent,
             ballId = fresh.ballId,
-            expiresAt = os.clock() + GKM.Dive.Constants.DurationSeconds + GKCfg.rejectCooldownFloor,
+            expiresAt = os.clock() + math.max(GKCfg.rejectCooldownFloor,
+                GKDiveConstant("DurationSeconds", 0.60)) + GKCfg.rejectCooldownFloor,
         }
         if not GKCfg.silentPresentation then
             pcall(GKM.Presentation.Play, fresh.character, commit.token, fresh.at)
@@ -4396,7 +4374,7 @@ end
 
 local function GKRushContact(carrier, plan, rootCF)
     local window = carrier.boxWindow and GKCfg.rushBoxContactWindow or GKCfg.rushContactWindow
-    local horizon = math.min(window, GKM.Dive.Constants.HitboxCurveSeconds)
+    local horizon = math.min(window, GKDiveConstant("HitboxCurveSeconds", 0.55))
     local previousBall, previousRoot, previousTime = carrier.ball, rootCF, 0
     local time = 0
     local fake = { floorY = rootCF.Position.Y, radius = GKM.Physics.BallRadius }
@@ -4428,7 +4406,7 @@ local function GKRushPathClear(carrier, plan, context, char)
     if okBall and ball then table.insert(exclusions, ball) end
     local fake = { floorY = carrier.myRoot.Position.Y, radius = GKM.Physics.BallRadius }
     local previous = carrier.myRoot.Position
-    local duration = math.min(GKM.Dive.Constants.DurationSeconds, GKCfg.rushPathHorizon)
+    local duration = math.min(GKDiveConstant("DurationSeconds", 0.60), GKCfg.rushPathHorizon)
     local time = 0
     while time < duration - GKCfg.tiny do
         time = math.min(duration, time + GKCfg.pathSampleStep)
@@ -4618,7 +4596,7 @@ local function GKTryRush(char, root, hum)
     end
     if started ~= true then return false end
 
-    GKS.nextActionAt = os.clock() + GKM.Dive.Constants.RepeatDelaySeconds
+    GKS.nextActionAt = os.clock() + math.max(0, GKDiveConstant("RepeatDelaySeconds", 0.65))
     GKS.nextPlanAt = 0
     return true
 end
