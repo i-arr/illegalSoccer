@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.14"
+local IS_Version = "1.9.15"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -4724,16 +4724,14 @@ task.defer(function()
 end)
 
 if IS_ModuleLoadState.Ready then
-    local loaded = 0
-    for _, module in pairs(IS_M) do
-        if type(module) == "table" then loaded = loaded + 1 end
-    end
-    if loaded == IS_ModuleLoadState.Total then
+    local missingCount = #IS_ModuleLoadState.Missing
+    if missingCount == 0 then
         IS_Notify("Illegal Soccer", "v" .. IS_Version .. " loaded successfully", "Success", 3)
     else
+        local moduleWord = missingCount == 1 and "module" or "modules"
         IS_Notify(
             "Illegal Soccer",
-            tostring(#IS_ModuleLoadState.Missing) .. " game modules failed to load; see executor console for paths.",
+            tostring(missingCount) .. " game " .. moduleWord .. " failed to load; see executor console for paths.",
             "Warning",
             8
         )
