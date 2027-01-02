@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.29"
+local IS_Version = "1.9.31"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -858,17 +858,104 @@ local function IS_FlickBallOrigin()
     return root and root.Position or nil
 end
 
+local function IS_GoalFrame(goal, origin)
+    if not (goal and goal:IsA("BasePart") and typeof(origin) == "Vector3") then return nil end
+    local widthAxis = IS_FlatUnit(goal.CFrame.RightVector)
+    if not widthAxis then
+        widthAxis = IS_FlatUnit(goal.CFrame.LookVector):Cross(Vector3.yAxis)
+    end
+    if not widthAxis then return nil end
+    local toGoal = IS_FlatUnit(goal.Position - origin)
+    local widthSign = 1
+    if toGoal and widthAxis:Dot(toGoal) < 0 then
+        widthSign = -1
+    end
+    local upAxis = goal.CFrame.UpVector
+    if upAxis.Magnitude < 0.001 then upAxis = Vector3.yAxis end
+    upAxis = upAxis.Unit
+    local lookAxis = IS_FlatUnit(goal.CFrame.LookVector)
+    if not lookAxis then lookAxis = toGoal or Vector3.new(0, 0, 1) end
+    local toOrigin = IS_FlatUnit(origin - goal.Position)
+    if toOrigin and lookAxis:Dot(toOrigin) < 0 then lookAxis = -lookAxis end
+    return widthAxis, upAxis, lookAxis, widthSign
+end
+
+local function IS_GoalAimWallFree(origin, goal, point)
+    if not (typeof(origin) == "Vector3" and typeof(point) == "Vector3") then return point end
+    local delta = point - origin
+    if delta.Magnitude < 0.01 then return point end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.RespectCanCollide = true
+    local exclusions = {}
+    local character = IS_LocalPlayer.Character
+    if character then exclusions[#exclusions + 1] = character end
+    local renderer = IS_M.Renderer
+    if renderer and type(renderer.GetBall) == "function" then
+        local ok, ball = pcall(renderer.GetBall)
+        if ok and ball then exclusions[#exclusions + 1] = ball end
+    end
+    params.FilterDescendantsInstances = exclusions
+    local result = IS_Workspace:Raycast(origin, delta, params)
+    if not result then return point end
+    local hitInstance = result.Instance
+    if hitInstance and (hitInstance == goal or hitInstance:IsDescendantOf(goal)) then return point end
+    local adjusted = point
+    for blend = 0.25, 0.75, 0.25 do
+        adjusted = goal.Position:Lerp(point, 1 - blend)
+        local corrected = adjusted - origin
+        if corrected.Magnitude >= 0.01 then
+            local nextHit = IS_Workspace:Raycast(origin, corrected, params)
+            if not nextHit then return adjusted end
+            local nextInstance = nextHit.Instance
+            if nextInstance and (nextInstance == goal or nextInstance:IsDescendantOf(goal)) then
+                return adjusted
+            end
+        end
+    end
+    return goal.Position
+end
+
+local function IS_GoalAimPoint(goal, origin, sideSign, heightFraction)
+    if not (goal and goal:IsA("BasePart") and typeof(origin) == "Vector3") then return nil end
+    local widthAxis, upAxis, lookAxis, widthSign = IS_GoalFrame(goal, origin)
+    if not (widthAxis and upAxis and lookAxis) then return nil end
+    local radius = 1
+    if GKM and GKM.Physics and GKNum(GKM.Physics.BallRadius) and GKM.Physics.BallRadius > 0 then
+        radius = GKM.Physics.BallRadius
+    end
+    local safeWidth = math.max(0.5,
+        math.abs(goal.CFrame.RightVector:Dot(widthAxis)) * goal.Size.X * 0.5
+        - radius - IS_Tune.CurvePostMargin)
+    local safeHeight = math.max(0.5,
+        math.abs(goal.CFrame.UpVector:Dot(upAxis)) * goal.Size.Y * 0.5
+        - radius - IS_Tune.CurveCrossbarMargin)
+    local fraction = tonumber(heightFraction)
+    if not IS_Finite(fraction) then fraction = 0.28 end
+    fraction = math.clamp(fraction, 0.10, 0.90)
+    local height = math.clamp(goal.Size.Y * fraction, 0.5, safeHeight)
+    local side = tonumber(sideSign) or 0
+    if side == 0 then side = -1 end
+    side = side > 0 and 1 or -1
+    local lateral = side * widthSign * safeWidth
+    local depth = math.clamp(goal.Size.Z * IS_Tune.FlickDepth, 0.05, 1.5)
+    local point = goal.Position
+        + widthAxis * lateral
+        + upAxis * height
+        + lookAxis * depth
+    return IS_GoalAimWallFree(origin, goal, point)
+end
+
 local function IS_GoalCornerPoint(goal, sideSign)
     if not (goal and goal:IsA("BasePart")) then return nil end
     local center = goal.Position
     local origin = IS_FlickBallOrigin() or center
+    local point = IS_GoalAimPoint(goal, origin, sideSign,
+        IS_Tune.FlickHeight)
+    if point then return point end
     local toGoal = IS_FlatUnit(center - origin) or IS_FlatUnit(goal.CFrame.LookVector) or Vector3.new(0, 0, 1)
-    local rightAxis = toGoal:Cross(Vector3.new(0, 1, 0))
-    if rightAxis.Magnitude < 0.001 then
-        rightAxis = Vector3.new(1, 0, 0)
-    else
-        rightAxis = rightAxis.Unit
-    end
+    local rightAxis = toGoal:Cross(Vector3.yAxis)
+    if rightAxis.Magnitude < 0.001 then rightAxis = Vector3.new(1, 0, 0) else rightAxis = rightAxis.Unit end
     local widthAxis = IS_FlatUnit(goal.CFrame.RightVector) or Vector3.new(1, 0, 0)
     local lateralSign = widthAxis:Dot(rightAxis) >= 0 and 1 or -1
     local halfWidth = math.max(goal.Size.X, 1) * 0.5
@@ -2206,25 +2293,31 @@ GK.CurveAim = function()
             targetSide = keeperSide > 0 and -1 or 1
         end
         fallbackSign = targetSide > 0 and -1 or 1
-
-        local radius = GKM.Physics and GKM.Physics.BallRadius or 1
-        if not IS_Finite(radius) or radius <= 0 then radius = 1 end
-        local safeHalfWidth = math.max(0.5, goal.Size.X * 0.5 - radius - IS_Tune.CurvePostMargin)
-        local safeHalfHeight = math.max(0.5, goal.Size.Y * 0.5 - radius - IS_Tune.CurveCrossbarMargin)
-        local targetHeight = math.min(math.max(0.5, goal.Size.Y * 0.12), safeHalfHeight)
-        target = goal.Position
-            + widthAxis * (targetSide * widthSign * safeHalfWidth)
-            + goal.CFrame.UpVector * targetHeight
+        target = IS_GoalAimPoint(goal, origin, targetSide, 0.12)
+        if not target then
+            local radius = GKM.Physics and GKM.Physics.BallRadius or 1
+            if not IS_Finite(radius) or radius <= 0 then radius = 1 end
+            local safeHalfWidth = math.max(0.5, goal.Size.X * 0.5 - radius - IS_Tune.CurvePostMargin)
+            local safeHalfHeight = math.max(0.5, goal.Size.Y * 0.5 - radius - IS_Tune.CurveCrossbarMargin)
+            local targetHeight = math.min(math.max(0.5, goal.Size.Y * 0.12), safeHalfHeight)
+            target = goal.Position
+                + widthAxis * (targetSide * widthSign * safeHalfWidth)
+                + goal.CFrame.UpVector * targetHeight
+        end
         local wideOffset = math.min(
             math.clamp(distance * 0.16, IS_Tune.CurveWideMin, IS_Tune.CurveWideMax),
             distance * math.tan(IS_Tune.CurveWideAngle)
         )
         wideTarget = target + widthAxis * (targetSide * widthSign * wideOffset)
+        wideTarget = IS_GoalAimWallFree(origin, goal, wideTarget)
         IS_Roll.solverAimPoint = wideTarget
         IS_Roll.solverGoalPoint = target
         IS_Roll.solverFallbackSign = fallbackSign
         IS_Roll.solverGoal = goal
     end
+
+    target = IS_GoalAimWallFree(origin, goal, target)
+    wideTarget = IS_GoalAimWallFree(origin, goal, wideTarget)
 
     local aimDirection = wideTarget - origin
     if aimDirection.Magnitude < 0.001 then return nil end
