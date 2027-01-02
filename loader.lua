@@ -36,8 +36,8 @@ local function Fetch(url)
         end
         requests[#requests + 1] = fn
     end
-    addRequest(request)
-    addRequest(http_request)
+    pcall(function() addRequest(request) end)
+    pcall(function() addRequest(http_request) end)
     addRequest(env.request)
     addRequest(env.http_request)
     if type(env.syn) == "table" then addRequest(env.syn.request) end
@@ -88,10 +88,14 @@ for _, s in ipairs(scripts) do
         if s.placeIds then
             for _, pid in ipairs(s.placeIds) do
                 map["place_" .. tostring(pid)] = s
+                local n = tonumber(pid)
+                if n then map["place_" .. tostring(math.floor(n))] = s end
             end
         end
         if s.placeId then
             map["place_" .. tostring(s.placeId)] = s
+            local n = tonumber(s.placeId)
+            if n then map["place_" .. tostring(math.floor(n))] = s end
         end
         if s.universeId then
             map["universe_" .. tostring(s.universeId)] = s
