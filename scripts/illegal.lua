@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.12"
+local IS_Version = "1.9.13"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -430,6 +430,8 @@ local function IS_LoadSlide()
     IS_Slide.ready = true
     return true
 end
+
+IS_LoadSlide()
 
 local function IS_Hook(object, key, build)
     if not (object and type(object[key]) == "function") then return false end
@@ -4273,7 +4275,6 @@ IS_Shared.OnModulesLoaded = function()
     IS_Shared.Modules = IS_M
     IS_Shared.ModulesReady = true
     IS_Shared.CurveResolve = IS_ResolveCurve
-    IS_LoadSlide()
     local curveHooked = true
     if IS_Config.CurveAssist or IS_Config.FlickShot then
         curveHooked = IS_InstallCurveHook()
@@ -4394,7 +4395,7 @@ local IS_DribbleToggle = IS_Tabs.Striker:AddToggle({
     Callback = function(state)
         if state and not IS_Slide.ready then
             IS_Config.AutoDribble = false
-            IS_Notify("Auto Dribble", "Tackle module not found in this game build.", "Error", 6)
+            IS_Notify("Auto Dribble", "Slide tackle support is unavailable in this game build.", "Error", 6)
             return false
         end
         IS_Config.AutoDribble = state
