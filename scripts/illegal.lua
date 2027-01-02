@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.11"
+local IS_Version = "1.9.12"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -282,7 +282,7 @@ end
 IS_Shared.StartupTab = IS_Window:AddTab({ Title = "Main", Icon = "house" })
 IS_Shared.StartupStatus = IS_Shared.StartupTab:AddParagraph({
     Title = "Startup status",
-    Content = "Initializing features. If this message remains, check the executor console for startup errors.",
+    Content = "Waiting for game modules. If this message remains, check the executor console for startup errors.",
 })
 IS_Env.IS_HubCleanup = function()
     if not IS_Running then return end
@@ -370,36 +370,25 @@ local IS_ModulePaths = {
 
 local IS_ModuleLoadState = {
     Total = 0,
-    Pending = 0,
     Ready = false,
-    NotifyOnComplete = false,
-    OnComplete = nil,
     Missing = {},
 }
 IS_Shared.ModulesReady = false
 for _ in pairs(IS_ModulePaths) do
     IS_ModuleLoadState.Total = IS_ModuleLoadState.Total + 1
 end
-IS_ModuleLoadState.Pending = IS_ModuleLoadState.Total
-
-task.defer(function()
-    for moduleName, modulePath in pairs(IS_ModulePaths) do
-        local ok, module = pcall(IS_LoadModule, modulePath)
-        if ok and type(module) == "table" then
-            IS_M[moduleName] = module
-        else
-            local reason = ok and "module was not found or did not return a table" or tostring(module)
-            local failure = moduleName .. " (" .. modulePath .. "): " .. reason
-            IS_ModuleLoadState.Missing[#IS_ModuleLoadState.Missing + 1] = failure
-            warn("Illegal Soccer: failed to load game module " .. failure)
-        end
-        IS_ModuleLoadState.Pending = IS_ModuleLoadState.Pending - 1
+for moduleName, modulePath in pairs(IS_ModulePaths) do
+    local ok, module = pcall(IS_LoadModule, modulePath)
+    if ok and type(module) == "table" then
+        IS_M[moduleName] = module
+    else
+        local reason = ok and "module was not found or did not return a table" or tostring(module)
+        local failure = moduleName .. " (" .. modulePath .. "): " .. reason
+        IS_ModuleLoadState.Missing[#IS_ModuleLoadState.Missing + 1] = failure
+        warn("Illegal Soccer: failed to load game module " .. failure)
     end
-    IS_ModuleLoadState.Ready = true
-    if IS_ModuleLoadState.OnComplete then
-        task.defer(IS_ModuleLoadState.OnComplete)
-    end
-end)
+end
+IS_ModuleLoadState.Ready = true
 
 local IS_Slide = {
     delay = 0, active = 0, total = 0,
@@ -4317,25 +4306,8 @@ IS_Shared.OnModulesLoaded = function()
         IS_Shared.StartupStatus = nil
     end
 
-    if IS_ModuleLoadState.NotifyOnComplete then
-        local loaded = 0
-        for _, module in pairs(IS_M) do
-            if type(module) == "table" then loaded = loaded + 1 end
-        end
-        if loaded == IS_ModuleLoadState.Total then
-            IS_Notify("Illegal Soccer", "Game modules loaded.", "Success", 3)
-        else
-            IS_Notify(
-                "Illegal Soccer",
-                tostring(#IS_ModuleLoadState.Missing) .. " game modules failed to load; see executor console for paths.",
-                "Warning",
-                8
-            )
-        end
-    end
 end
 
-IS_ModuleLoadState.OnComplete = IS_Shared.OnModulesLoaded
 if IS_ModuleLoadState.Ready then
     task.defer(IS_Shared.OnModulesLoaded)
 end
@@ -4707,9 +4679,11 @@ if IS_ModuleLoadState.Ready then
     if loaded == IS_ModuleLoadState.Total then
         IS_Notify("Illegal Soccer", "v" .. IS_Version .. " loaded successfully", "Success", 3)
     else
-        IS_Notify("Illegal Soccer", "Panel is ready; some game modules were not found. Some features may be unavailable.", "Warning", 8)
+        IS_Notify(
+            "Illegal Soccer",
+            tostring(#IS_ModuleLoadState.Missing) .. " game modules failed to load; see executor console for paths.",
+            "Warning",
+            8
+        )
     end
-else
-    IS_ModuleLoadState.NotifyOnComplete = true
-    IS_Notify("Illegal Soccer", "Panel is ready; loading game modules...", "Info", 5)
 end
