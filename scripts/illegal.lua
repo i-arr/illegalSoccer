@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.13"
+local IS_Version = "1.9.14"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -282,7 +282,7 @@ end
 IS_Shared.StartupTab = IS_Window:AddTab({ Title = "Main", Icon = "house" })
 IS_Shared.StartupStatus = IS_Shared.StartupTab:AddParagraph({
     Title = "Startup status",
-    Content = "Waiting for game modules. If this message remains, check the executor console for startup errors.",
+    Content = "Waiting for game modules (v" .. IS_Version .. "). If this message remains, check the executor console.",
 })
 IS_Env.IS_HubCleanup = function()
     if not IS_Running then return end
@@ -393,16 +393,30 @@ IS_ModuleLoadState.Ready = true
 local IS_Slide = {
     delay = 0, active = 0, total = 0,
     travel = 0, dashDistance = 0, dashSeconds = 0,
-    reachMax = 0, ready = false, boxHalf = 0,
+    reachMax = 0, ready = false, boxHalf = 0, error = nil,
 }
 
 local function IS_LoadSlide()
+    IS_Slide.ready = false
+    IS_Slide.error = nil
     local tackle = IS_M.SlideTackle
-    if type(tackle) ~= "table" then return false end
-    if type(tackle.GetSlidingUntil) ~= "function" then return false end
-    if type(tackle.GetTravel) ~= "function" then return false end
+    if type(tackle) ~= "table" then
+        IS_Slide.error = "SlideTackle module is missing"
+        return false
+    end
+    if type(tackle.GetSlidingUntil) ~= "function" then
+        IS_Slide.error = "SlideTackle.GetSlidingUntil is unavailable"
+        return false
+    end
+    if type(tackle.GetTravel) ~= "function" then
+        IS_Slide.error = "SlideTackle.GetTravel is unavailable"
+        return false
+    end
     local constants = tackle.Constants
-    if type(constants) ~= "table" then return false end
+    if type(constants) ~= "table" then
+        IS_Slide.error = "SlideTackle.Constants is unavailable"
+        return false
+    end
     local delay = constants.HitboxDelaySeconds
     local active = constants.HitboxSeconds
     local total = constants.TotalMotionSeconds
@@ -411,11 +425,18 @@ local function IS_LoadSlide()
     local dashSeconds = constants.StartupDashSeconds
     if not (IS_Finite(delay) and IS_Finite(active) and IS_Finite(total)
         and IS_Finite(travel) and IS_Finite(dashDistance) and IS_Finite(dashSeconds)) then
+        IS_Slide.error = "SlideTackle motion constants are incomplete"
         return false
     end
-    if dashSeconds <= 0 or total <= dashSeconds or dashDistance <= 0 then return false end
+    if dashSeconds <= 0 or total <= dashSeconds or dashDistance <= 0 then
+        IS_Slide.error = "SlideTackle motion constants are invalid"
+        return false
+    end
     local box = IS_M.Hitboxes and IS_M.Hitboxes.SlideTackle
-    if type(box) ~= "table" or typeof(box.Size) ~= "Vector3" then return false end
+    if type(box) ~= "table" or typeof(box.Size) ~= "Vector3" then
+        IS_Slide.error = "SlideTackle hitbox dimensions are unavailable"
+        return false
+    end
     IS_Slide.delay = delay
     IS_Slide.active = active
     IS_Slide.total = total
@@ -428,6 +449,7 @@ local function IS_LoadSlide()
     end
     IS_Slide.boxHalf = math.max(box.Size.X, box.Size.Z) * 0.5
     IS_Slide.ready = true
+    IS_Slide.error = nil
     return true
 end
 
@@ -4244,6 +4266,7 @@ IS_Shared.Unload = function()
     if not IS_Running then return end
     IS_Running = false
     IS_Shared.ModulesReady = false
+    IS_Shared.AutoDribbleToggle = nil
     IS_Config.AutoDribble = false
     IS_Config.CurveAssist = false
     IS_Config.FlickShot = false
@@ -4275,6 +4298,23 @@ IS_Shared.OnModulesLoaded = function()
     IS_Shared.Modules = IS_M
     IS_Shared.ModulesReady = true
     IS_Shared.CurveResolve = IS_ResolveCurve
+    IS_LoadSlide()
+    if IS_Config.AutoDribble and not IS_Slide.ready then
+        IS_Config.AutoDribble = false
+        local toggle = IS_Shared.AutoDribbleToggle
+        if toggle and type(toggle.Set) == "function" then
+            local ok, err = pcall(function() toggle:Set(false) end)
+            if not ok then
+                IS_Notify("Auto Dribble", "Could not update its toggle: " .. tostring(err), "Warning", 6)
+            end
+        end
+        IS_Notify(
+            "Auto Dribble",
+            "Slide tackle support is unavailable: " .. tostring(IS_Slide.error or "unknown API mismatch"),
+            "Error",
+            6
+        )
+    end
     local curveHooked = true
     if IS_Config.CurveAssist or IS_Config.FlickShot then
         curveHooked = IS_InstallCurveHook()
@@ -4297,13 +4337,14 @@ IS_Shared.OnModulesLoaded = function()
     GKConnectObservers()
 
     if type(IS_Shared.StartupStatus) == "table" then
-        if #IS_ModuleLoadState.Missing == 0 then
-            IS_Shared.StartupStatus:Set("Ready.")
-        else
-            IS_Shared.StartupStatus:Set(
-                "Ready. " .. tostring(#IS_ModuleLoadState.Missing) .. " modules missing; see executor console."
-            )
+        local status = "Ready (v" .. IS_Version .. ")."
+        if #IS_ModuleLoadState.Missing > 0 then
+            status = status .. " " .. tostring(#IS_ModuleLoadState.Missing) .. " modules missing; see console."
         end
+        if not IS_Slide.ready then
+            status = status .. " Auto Dribble unavailable: " .. tostring(IS_Slide.error or "API mismatch")
+        end
+        IS_Shared.StartupStatus:Set(status)
         IS_Shared.StartupStatus = nil
     end
 
@@ -4393,14 +4434,24 @@ local IS_DribbleToggle = IS_Tabs.Striker:AddToggle({
     Flag = "IS_AutoDribble",
     Default = IS_Config.AutoDribble,
     Callback = function(state)
+        if state and not IS_Shared.ModulesReady then
+            IS_Config.AutoDribble = true
+            return true
+        end
         if state and not IS_Slide.ready then
             IS_Config.AutoDribble = false
-            IS_Notify("Auto Dribble", "Slide tackle support is unavailable in this game build.", "Error", 6)
+            IS_Notify(
+                "Auto Dribble",
+                "Slide tackle support is unavailable: " .. tostring(IS_Slide.error or "API mismatch"),
+                "Error",
+                6
+            )
             return false
         end
         IS_Config.AutoDribble = state
     end,
 })
+IS_Shared.AutoDribbleToggle = IS_DribbleToggle
 IS_Tabs.Striker:AddKeybind({
     Title = "Auto Dribble Toggle",
     Description = "Key to toggle Auto Dribble",
