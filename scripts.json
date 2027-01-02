@@ -9,11 +9,11 @@
         "126987974021910",
         "102433846300648"
       ],
-      "version": "1.6.0",
+      "version": "1.9.0",
       "working": true,
-      "lastUpdated": "2026-12-30",
+      "lastUpdated": "2027-01-02",
       "available": true,
-      "description": "Utility suite for Illegal Soccer with goal-aware curved shots, predictive auto-intercept, Flick Shot, goalkeeper assists, and hazard ESP. Features are controlled with on-screen toggles.",
+      "description": "Utility suite for Illegal Soccer with configurable shooting controls, Perfect Charge, smart auto-intercept, goalkeeper assists, organized movement, and hazard ESP.",
       "loadstring": "loadstring(game:HttpGet('https://i-arr.github.io/illegalSoccer/scripts/illegal.lua'))()",
       "tags": [
         "Utility",
@@ -25,8 +25,13 @@
       "features": [
         "Infinite Stamina (Native Bypass + Fallback)",
         "Goal-Aware Curved Shots",
+        "Configurable Shot Placement and Post Clearance",
+        "Perfect Charge (Charge Only)",
         "Flick Shot",
-        "Predictive Auto Intercept",
+        "Predictive Auto Intercept with Goal Shots and Teammate Passes",
+        "Predictive Loose-Ball Recovery",
+        "Independent Curve and Flick Side-Streak Limits",
+        "Respawn-Aware Infinite Stamina",
         "Goal ESP",
         "Hazard ESP",
         "Auto Dribble (Instant dodge)",
@@ -41,6 +46,11 @@
         "Server Hop & Rejoin"
       ],
       "changelog": [
+        "v1.9.0: Updated the UI icon and added charge-only Perfect Charge, keeper-aware or fixed-side placement for one-tap goal kicks, configurable post clearance for one-tap and curved shots, and Auto curve-side selection. Does not add unsupported power boosts or unsavable-shot controls.",
+        "v1.8.0: Replaced Infinite Stamina's recurring one-second refresh loop with an initial apply and respawn-only refresh, organized stamina and auto-dribble in a Movement tab, and added separate configurable streak limits for Curve and Flick Shot.",
+        "v1.7.1: Fixed Auto GK freezing during valid opponent redirect holds by accepting verified carrier movement away from goal and maintaining near-post coverage beyond the normal cover margin. Released-ball prediction and imminent goal-line dives remain unchanged.",
+        "v1.7.0: Auto Intercept predicts incoming-ball contact and jump timing, shoots toward a keeper-aware goal opening near goal, kick-passes to a safe teammate farther away, and uses a deterministic goal-shot fallback when no safe receiver is available. Optional loose-ball recovery moves toward predicted landing or rolling-ball intercept points after misses or rebounds, with manual movement taking priority. Auto GK pauses dives when ball possession cannot be verified.",
+        "v1.6.1: Kept Auto GK positioning during valid opponent redirect holds near goalposts while preserving imminent goal-line dives after the ball is released.",
         "v1.6.0: Added keeper-aware curved-shot aiming toward safe goal openings and consistent toggle state when a feature cannot be enabled. Removed keyboard shortcuts in favor of on-screen controls and removed the Arabic locale for compatibility.",
         "v1.5.0: Rejected fake goalkeeper threats above or beside the goal, preserved dive assist in Silent GK mode, added distance-scaled keeper clear passes to teammates, and added placed barricades and map hazards to Hazard ESP.",
         "v1.3.1: Faster Eazy UI startup, consistent Illegal Soccer loading title and subtitle, and removed Hub branding from the panel.",
