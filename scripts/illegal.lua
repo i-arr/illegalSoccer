@@ -20,81 +20,30 @@ do
 
     IS_StartupWarning = startupWarning
 
-    local function httpGet(url)
-        local errors = {}
-        local ok, body = pcall(function() return game:HttpGet(url) end)
-        if ok and type(body) == "string" and body ~= "" then return body end
-        errors[#errors + 1] = "game:HttpGet: " .. tostring(body)
-
-        local requests = {}
-        local function addRequest(fn)
-            if type(fn) == "function" then
-                for _, existing in ipairs(requests) do
-                    if existing == fn then return end
-                end
-                requests[#requests + 1] = fn
-            end
-        end
-        addRequest(request)
-        addRequest(http_request)
-        addRequest(IS_Env.request)
-        addRequest(IS_Env.http_request)
-        if type(syn) == "table" then addRequest(syn.request) end
-
-        for _, requestFn in ipairs(requests) do
-            local requestOk, response = pcall(requestFn, { Url = url, Method = "GET" })
-            if requestOk then
-                if type(response) == "string" and response ~= "" then return response end
-                if type(response) == "table" then
-                    local status = tonumber(response.StatusCode or response.Status)
-                    local responseBody = response.Body
-                    if type(responseBody) == "string" and responseBody ~= ""
-                        and response.Success ~= false and (not status or (status >= 200 and status < 300)) then
-                        return responseBody
-                    end
-                    errors[#errors + 1] = "request API returned status " .. tostring(status or response.Success)
-                end
-            else
-                errors[#errors + 1] = "request API: " .. tostring(response)
-            end
-        end
-        error(table.concat(errors, "; "))
+    local source = game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua")
+    if type(source) ~= "string" or source == "" then
+        IS_StartupWarning("the UI library download returned an empty response")
+        return
     end
-
-    local function loadEazy()
-        local url = "https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"
-        local okSource, source = pcall(httpGet, url)
-        if not okSource then
-            IS_StartupWarning("could not download the UI library: " .. tostring(source))
-            return nil
-        end
-        if type(loadstring) ~= "function" then
-            IS_StartupWarning("this executor does not provide loadstring")
-            return nil
-        end
-        local okCompile, chunk, compileError = pcall(loadstring, source)
-        if not okCompile or type(chunk) ~= "function" then
-            IS_StartupWarning("could not compile the UI library: " .. tostring(compileError or chunk))
-            return nil
-        end
-        local okLibrary, library = pcall(chunk)
-        if not okLibrary then
-            IS_StartupWarning("the UI library failed during startup: " .. tostring(library))
-            return nil
-        end
-        if type(library) ~= "table" or type(library.CreateWindow) ~= "function"
-            or type(library.Notify) ~= "function" then
-            IS_StartupWarning("the downloaded UI library has an unexpected format")
-            return nil
-        end
-        return library
+    if type(loadstring) ~= "function" then
+        IS_StartupWarning("this executor does not provide loadstring")
+        return
     end
-
-    IS_Eazy = loadEazy()
+    local chunk, compileError = loadstring(source)
+    if type(chunk) ~= "function" then
+        IS_StartupWarning("could not compile the UI library: " .. tostring(compileError))
+        return
+    end
+    IS_Eazy = chunk()
+    if type(IS_Eazy) ~= "table" or type(IS_Eazy.CreateWindow) ~= "function"
+        or type(IS_Eazy.Notify) ~= "function" then
+        IS_StartupWarning("the downloaded UI library has an unexpected format")
+        IS_Eazy = nil
+    end
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.2"
+local IS_Version = "1.9.3"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -5536,28 +5485,21 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     pcall(GKTick, dt)
 end))
 
-local windowResult = table.pack(pcall(function()
-    return IS_Eazy:CreateWindow({
-        Name = "Illegal Soccer",
-        LogoUrl = "https://i.pinimg.com/736x/6e/34/3c/6e343c7810aaccf8d7e71b7a23b76b3b.jpg",
-        Size = UDim2.fromOffset(580, 460),
-        DisableMinimizeKey = true,
-        ConfigId = "IS_Hub_v3",
-        AutoLoad = true,
-        NotifyPosition = "BottomRight",
-        LoadingTitle = "Illegal Soccer",
-        LoadingSubtitle = "Starting Illegal Soccer...",
-        LoadingDuration = 0.35,
-    })
-end))
-if not windowResult[1] then
-    IS_StartupWarning("could not create the UI window: " .. tostring(windowResult[2]))
-    return
-end
-IS_Window = windowResult[2]
+IS_Window = IS_Eazy:CreateWindow({
+    Name = "Illegal Soccer",
+    LogoUrl = "https://i.pinimg.com/736x/6e/34/3c/6e343c7810aaccf8d7e71b7a23b76b3b.jpg",
+    Size = UDim2.fromOffset(580, 460),
+    DisableMinimizeKey = true,
+    ConfigId = "IS_Hub_v3",
+    AutoLoad = true,
+    NotifyPosition = "BottomRight",
+    LoadingTitle = "Illegal Soccer",
+    LoadingSubtitle = "Starting Illegal Soccer...",
+    LoadingDuration = 0.35,
+})
 
 if type(IS_Window) ~= "table" or type(IS_Window.AddTab) ~= "function" then
-    IS_StartupWarning("the UI library returned an invalid window: " .. tostring(windowResult[3]))
+    IS_StartupWarning("the UI library returned an invalid window")
     return
 end
 
@@ -5588,7 +5530,7 @@ IS_Tabs.Main:AddParagraph({
 })
 IS_Tabs.Main:AddParagraph({
     Title = "Startup diagnostics",
-    Content = "If the panel does not appear, check the executor console for an Illegal Soccer startup failed message. The loader tries game:HttpGet and common request APIs and reports download, compile, library, or window errors.",
+    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. CreateWindow runs directly because some executor runtimes reject yielding UI startup calls inside pcall.",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })
