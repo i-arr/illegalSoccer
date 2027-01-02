@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.10"
+local IS_Version = "1.9.11"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -364,8 +364,6 @@ local IS_ModulePaths = {
     SlideTackle = "Modules.Actions.SlideTackle",
     Hitboxes = "Modules.Gameplay.HitboxSettings",
     Renderer = "Client.Gameplay.Ball.Renderer",
-    Physics = "Modules.Ball.Physics",
-    Movement = "Client.Gameplay.Player.Movement",
     Controllers = "Modules.Characters.CharacterControllers",
     BarricadeStrikes = "Modules.Items.BarricadeStrikes",
 }
@@ -376,6 +374,7 @@ local IS_ModuleLoadState = {
     Ready = false,
     NotifyOnComplete = false,
     OnComplete = nil,
+    Missing = {},
 }
 IS_Shared.ModulesReady = false
 for _ in pairs(IS_ModulePaths) do
@@ -391,6 +390,7 @@ task.defer(function()
         else
             local reason = ok and "module was not found or did not return a table" or tostring(module)
             local failure = moduleName .. " (" .. modulePath .. "): " .. reason
+            IS_ModuleLoadState.Missing[#IS_ModuleLoadState.Missing + 1] = failure
             warn("Illegal Soccer: failed to load game module " .. failure)
         end
         IS_ModuleLoadState.Pending = IS_ModuleLoadState.Pending - 1
@@ -2078,7 +2078,7 @@ GK.CurveAim = function()
         end
         fallbackSign = targetSide > 0 and -1 or 1
 
-        local radius = IS_M.Physics and IS_M.Physics.BallRadius or 1
+        local radius = GKM.Physics and GKM.Physics.BallRadius or 1
         if not IS_Finite(radius) or radius <= 0 then radius = 1 end
         local safeHalfWidth = math.max(0.5, goal.Size.X * 0.5 - radius - IS_Tune.CurvePostMargin)
         local safeHalfHeight = math.max(0.5, goal.Size.Y * 0.5 - radius - IS_Tune.CurveCrossbarMargin)
@@ -4306,6 +4306,17 @@ IS_Shared.OnModulesLoaded = function()
     end
     GKConnectObservers()
 
+    if type(IS_Shared.StartupStatus) == "table" then
+        if #IS_ModuleLoadState.Missing == 0 then
+            IS_Shared.StartupStatus:Set("Ready.")
+        else
+            IS_Shared.StartupStatus:Set(
+                "Ready. " .. tostring(#IS_ModuleLoadState.Missing) .. " modules missing; see executor console."
+            )
+        end
+        IS_Shared.StartupStatus = nil
+    end
+
     if IS_ModuleLoadState.NotifyOnComplete then
         local loaded = 0
         for _, module in pairs(IS_M) do
@@ -4314,7 +4325,12 @@ IS_Shared.OnModulesLoaded = function()
         if loaded == IS_ModuleLoadState.Total then
             IS_Notify("Illegal Soccer", "Game modules loaded.", "Success", 3)
         else
-            IS_Notify("Illegal Soccer", "Panel is ready; some game modules were not found. Some features may be unavailable.", "Warning", 8)
+            IS_Notify(
+                "Illegal Soccer",
+                tostring(#IS_ModuleLoadState.Missing) .. " game modules failed to load; see executor console for paths.",
+                "Warning",
+                8
+            )
         end
     end
 end
@@ -4674,11 +4690,6 @@ IS_Tabs.Settings:AddButton({
     Callback = IS_Shared.Unload,
 })
 IS_Window:BuildConfigSection(IS_Tabs.Settings)
-
-if type(IS_Shared.StartupStatus) == "table" then
-    IS_Shared.StartupStatus:Set("")
-    IS_Shared.StartupStatus = nil
-end
 IS_Shared.StartupTab = nil
 
 IS_Env.IS_HubCleanup = IS_Shared.Unload
