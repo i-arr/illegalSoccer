@@ -1,5 +1,5 @@
 local IS_Eazy = loadstring(game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"))()
-local IS_Version = "1.9.0"
+local IS_Version = "1.9.1"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -2802,6 +2802,7 @@ local GKS = {
     detourSide = nil, detourUntil = 0,
     lastReapply = 0,
     ownerReadWarning = false,
+    postDiveRoot = nil, postDiveUntil = 0,
 }
 
 local GK_DirectionToken = {
@@ -2857,6 +2858,7 @@ local GKCfg = {
     coverRefresh = 0.05, rushScan = 0.05, rushSeenTimeout = 0.2, rushConfirm = 0.02,
     manualActionGrace = 0.30, jumpCooldown = 0.65, jumpTakeoffRise = 0.035,
     jumpTakeoffDelayMin = 0.015, jumpTakeoffDelayMax = 0.20, jumpRequestTimeout = 0.45,
+    postDiveVelocityWindow = 0.65, postDiveVelocityCap = 24, postDiveVelocityLead = 1.5,
     plannerSampleMaxAge = 0.09, rejectCooldownFloor = 0.25, stateFutureTolerance = 0.10,
     tiny = 0.0001, tinyTime = 0.000001, half = 0.5,
     boundsMargin = 0.01, boundsCoordScale = 0.000001,
@@ -3061,6 +3063,19 @@ local function GKGoalHalfWidth(context)
         + math.abs(frame.UpVector:Dot(axis)) * size.Y
         + math.abs(frame.LookVector:Dot(axis)) * size.Z
     ) * GKCfg.half)
+end
+
+local function GKGoalForwardAxis(goal)
+    local frame = goal.CFrame
+    local right = GKFlat(frame.RightVector)
+    local look = GKFlat(frame.LookVector)
+    local rightSpan = right.Magnitude * goal.Size.X
+    local lookSpan = look.Magnitude * goal.Size.Z
+    if rightSpan <= GKCfg.tiny and lookSpan <= GKCfg.tiny then return nil end
+    if math.abs(rightSpan - lookSpan) <= GKCfg.tiny then
+        return GKUnit(look, GKUnit(right))
+    end
+    return GKUnit(rightSpan < lookSpan and right or look)
 end
 
 GK.GoalHalfHeight = function(context)
@@ -3354,6 +3369,8 @@ local function GKReleaseAll()
     GKS.detourSide = nil
     GKS.detourUntil = 0
     GKS.stuckPos = nil
+    GKS.postDiveRoot = nil
+    GKS.postDiveUntil = 0
 end
 
 local function GKIsAbnormallyAirborne(root, hum)
@@ -3412,18 +3429,22 @@ local function GKContext(root, state)
         attack = opponent and opponent:FindFirstChild("Goal")
     end
     if not (goal and goal:IsA("BasePart")) then return nil end
-    local forward
-    if attack and attack:IsA("BasePart") then
-        forward = GKUnit(attack.Position - goal.Position)
-    else
-        local axis = goal.Size.X < goal.Size.Z * GKCfg.half and goal.CFrame.RightVector or goal.CFrame.LookVector
-        forward = GKUnit(axis)
-        local reference = root.Position - goal.Position
-        if math.abs(GKFlat(reference):Dot(forward)) < 0.3 and state and state.Position then
-            reference = state.Position - goal.Position
+    local forward = GKGoalForwardAxis(goal)
+    if not forward then return nil end
+    local reference = attack and attack:IsA("BasePart")
+        and attack.Position - goal.Position or root.Position - goal.Position
+    if math.abs(GKFlat(reference):Dot(forward)) < 0.3 then
+        local ballPosition = state and state.Position
+        if not GKVec(ballPosition) then
+            local okBall, position = pcall(GKM.Renderer.GetPosition)
+            if okBall then ballPosition = position end
         end
-        if reference:Dot(forward) < 0 then forward = -forward end
+        if GKVec(ballPosition) then reference = ballPosition - goal.Position end
     end
+    if math.abs(GKFlat(reference):Dot(forward)) < 0.3 then
+        reference = goal.CFrame.LookVector
+    end
+    if reference:Dot(forward) < 0 then forward = -forward end
     return {
         goal = goal, team = team, mode = mode,
         forward = forward, right = Vector3.new(-forward.Z, 0, forward.X),
@@ -3655,6 +3676,17 @@ local function GKSnapshot(char, root, hum)
     local okLanded, landed = pcall(GKM.Controllers.IsLanded, char, hum)
     local okVel, locomotion = pcall(GKM.Controllers.GetLocomotionVelocity, char, hum)
     local movementVelocity = okVel and GKVec(locomotion) and GKFlat(locomotion) or Vector3.zero
+    if GKS.postDiveRoot then
+        if GKS.postDiveRoot == root and os.clock() < GKS.postDiveUntil then
+            local diveVelocity = GKFlat(root.AssemblyLinearVelocity)
+            if GKVec(diveVelocity) and diveVelocity.Magnitude > movementVelocity.Magnitude + GKCfg.postDiveVelocityLead then
+                movementVelocity = diveVelocity.Unit * math.min(diveVelocity.Magnitude, GKCfg.postDiveVelocityCap)
+            end
+        else
+            GKS.postDiveRoot = nil
+            GKS.postDiveUntil = 0
+        end
+    end
     local okBall, ballId = pcall(GKM.Renderer.GetMatchBallId)
 
     return {
@@ -4248,7 +4280,11 @@ local function GKRequestDive(f, plan, force)
             {
                 Assist = commit.assist,
                 StartedAt = fresh.at,
-                Finish = function() GKFinishMotion(false) end,
+                Finish = function()
+                    GKS.postDiveRoot = fresh.root
+                    GKS.postDiveUntil = os.clock() + GKCfg.postDiveVelocityWindow
+                    GKFinishMotion(false)
+                end,
             })
         assert(controller, "Dive controller refused")
         GKS.controller = controller
@@ -5448,7 +5484,7 @@ IS_Tabs.Main:AddParagraph({
 IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.0:\n- Added charge-only Perfect Charge, which does not set its own goal aim\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })

@@ -9,7 +9,7 @@
         "126987974021910",
         "102433846300648"
       ],
-      "version": "1.9.0",
+      "version": "1.9.1",
       "working": true,
       "lastUpdated": "2027-01-02",
       "available": true,
@@ -46,6 +46,7 @@
         "Server Hop & Rejoin"
       ],
       "changelog": [
+        "v1.9.1: Uses measured horizontal root speed briefly after a dive so Auto GK can account for residual momentum, and derives the defended goal's depth axis from its horizontal dimensions with ball/defended-side orientation fallback.",
         "v1.9.0: Updated the UI icon and added charge-only Perfect Charge, keeper-aware or fixed-side placement for one-tap goal kicks, configurable post clearance for one-tap and curved shots, and Auto curve-side selection. Does not add unsupported power boosts or unsavable-shot controls.",
         "v1.8.0: Replaced Infinite Stamina's recurring one-second refresh loop with an initial apply and respawn-only refresh, organized stamina and auto-dribble in a Movement tab, and added separate configurable streak limits for Curve and Flick Shot.",
         "v1.7.1: Fixed Auto GK freezing during valid opponent redirect holds by accepting verified carrier movement away from goal and maintaining near-post coverage beyond the normal cover margin. Released-ball prediction and imminent goal-line dives remain unchanged.",
