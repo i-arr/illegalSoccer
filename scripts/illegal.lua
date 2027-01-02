@@ -34,8 +34,8 @@ do
             end
             requests[#requests + 1] = fn
         end
-        addRequest(request)
-        addRequest(http_request)
+        pcall(function() addRequest(request) end)
+        pcall(function() addRequest(http_request) end)
         addRequest(IS_Env.request)
         addRequest(IS_Env.http_request)
         if type(IS_Env.syn) == "table" then addRequest(IS_Env.syn.request) end
