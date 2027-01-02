@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.8"
+local IS_Version = "1.9.9"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -154,14 +154,18 @@ local IS_Tune = {
     Scan = 0.008, FireGap = 0.35, QualifyPadding = 5, ContactPadding = 1.2,
     CloseNow = 2, ScanRange = 44, InterceptSteps = 12, FireLead = 0.10,
     FireGrace = 0.06, RearAim = 0.55, RearBehind = 0.20, KickRange = 24,
-    KickAim = 0.45, KickFlight = 0.40, KickRecordLife = 1.4,
+    KickAim = 0.45, KickFlight = 0.40, KickRecordLife = 1.4, PowerFloor = 0.5,
+    MaxStreak = 2,
     CooldownFloor = 0.02, HopLimit = 100, HopDelay = 0.5,
     CandidateRefresh = 0.03,
     ObstacleRange = 3.2, ObstaclePush = 0.45, ObstacleRefresh = 0.5,
     SafeDepthMargin = 1.4, SafeDepthRefresh = 0.5, TargetStandoff = 1.1,
     StuckSample = 0.6, StuckMove = 0.4, StuckPush = 0.45, StuckProbe = 4,
     ExclusionRefresh = 0.1,
-    ShotPostMargin = 1.5, ShotCrossbarMargin = 1.5,
+    CurveManual = 0.08, CurveLimit = 1.4,
+    CurvePostMargin = 1.5, CurveCrossbarMargin = 1.5,
+    CurveWideMin = 3, CurveWideMax = 9, CurveWideAngle = math.rad(12),
+    NearGoalDefault = 65, NearGoalMin = 5, NearGoalMax = 120, NearGoalStep = 1,
     FlickCorner = 1.0, FlickDepth = 0.05, FlickHeight = 0.28,
     FlickMinHeight = 1.0, FlickMaxHeight = 3.4,
     FlickSnapFraction = 0.60, FlickFlipLead = 0.04,
@@ -176,44 +180,40 @@ end
 local IS_Defaults = {
     InfStamina = false,
     AntiAFK = true,
-    ShotPlacement = "Auto",
-    ShotPostClearance = IS_Tune.ShotPostMargin,
+    CurveAssist = false,
+    CurveSide = "Right",
+    CurveRandomSide = false,
+    CurveRandomPower = false,
+    CurveNearGoal = false,
+    CurveNearGoalRange = IS_Tune.NearGoalDefault,
     AutoDribble = false,
-    AutoIntercept = false,
-    AutoInterceptRecovery = true,
-    AutoInterceptShotRange = 65,
-    KeeperClearAssist = false,
     GoalESP = false,
     FlickShot = false,
     FlickRandomSide = true,
-    FlickMaxStreak = 2,
     FlickSide = "Right",
 }
 for key, value in pairs(IS_Defaults) do
     if IS_Config[key] == nil then IS_Config[key] = value end
 end
-IS_Config.CurveAssist = nil
-IS_Config.CurveSide = nil
-IS_Config.CurveRandomSide = nil
-IS_Config.CurveMaxStreak = nil
-IS_Config.CurveRandomPower = nil
-IS_Config.CurveNearGoal = nil
-IS_Config.CurveNearGoalRange = nil
 IS_Config.TapKick = nil
 IS_Config.PerfectCharge = nil
-if IS_Config.ShotPlacement ~= "Auto" and IS_Config.ShotPlacement ~= "Center"
-    and IS_Config.ShotPlacement ~= "Left" and IS_Config.ShotPlacement ~= "Right" then
-    IS_Config.ShotPlacement = "Auto"
+IS_Config.AutoIntercept = nil
+IS_Config.AutoInterceptRecovery = nil
+IS_Config.AutoInterceptShotRange = nil
+IS_Config.KeeperClearAssist = nil
+IS_Config.ShotPlacement = nil
+IS_Config.ShotPostClearance = nil
+IS_Config.FlickMaxStreak = nil
+IS_Config.CurveMaxStreak = nil
+if IS_Config.CurveSide ~= "Left" and IS_Config.CurveSide ~= "Right" then
+    IS_Config.CurveSide = "Right"
 end
-local IS_InterceptShotRange = IS_Config.AutoInterceptShotRange
-if type(IS_InterceptShotRange) ~= "number" or IS_InterceptShotRange ~= IS_InterceptShotRange
-    or math.abs(IS_InterceptShotRange) == math.huge then
-    IS_InterceptShotRange = 65
+local IS_GoalRange = IS_Config.CurveNearGoalRange
+if type(IS_GoalRange) ~= "number" or IS_GoalRange ~= IS_GoalRange
+    or math.abs(IS_GoalRange) == math.huge then
+    IS_GoalRange = IS_Tune.NearGoalDefault
 end
-IS_Config.AutoInterceptShotRange = math.clamp(IS_InterceptShotRange, 15, 120)
-if type(IS_Config.AutoInterceptRecovery) ~= "boolean" then
-    IS_Config.AutoInterceptRecovery = true
-end
+IS_Config.CurveNearGoalRange = math.clamp(IS_GoalRange, IS_Tune.NearGoalMin, IS_Tune.NearGoalMax)
 if IS_Config.FlickSide ~= "Left" and IS_Config.FlickSide ~= "Right" then
     IS_Config.FlickSide = "Right"
 end
@@ -236,7 +236,11 @@ IS_Config.CurveWithAim = nil
 IS_Config.TackleAim = nil
 IS_Config.TackleRange = nil
 
-IS_Shared.Roll = nil
+local IS_Roll = IS_Shared.Roll
+if type(IS_Roll) ~= "table" then
+    IS_Roll = { active = false, sign = 1, scale = 1, streak = 0, lastSign = 0 }
+    IS_Shared.Roll = IS_Roll
+end
 
 local IS_Running = true
 local IS_Connections = {}
@@ -299,18 +303,6 @@ local function IS_Finite(n)
     return type(n) == "number" and n == n and math.abs(n) < math.huge
 end
 
-local function IS_StreakLimit(value)
-    if not IS_Finite(value) then return 2 end
-    return math.clamp(math.floor(value), 1, 10)
-end
-
-IS_Config.FlickMaxStreak = IS_StreakLimit(IS_Config.FlickMaxStreak)
-do
-    local v = IS_Config.ShotPostClearance
-    if not IS_Finite(v) then v = IS_Tune.ShotPostMargin end
-    IS_Config.ShotPostClearance = math.clamp(v, 0, 6)
-end
-
 local function IS_Flat(v)
     return Vector3.new(v.X, 0, v.Z)
 end
@@ -361,6 +353,7 @@ local IS_ModulePaths = {
     Practice = "Client.Gameplay.PracticeSession",
     Tutorial = "Client.Gameplay.TutorialSession",
     KickCore = "Modules.Actions.KickCore",
+    CurvedKicks = "Modules.CurvedKicks",
     Sprint = "Client.Gameplay.Player.Sprint",
     Controls = "Modules.Gameplay.Controls",
     Dodge = "Client.Gameplay.Actions.Dodge",
@@ -483,6 +476,167 @@ local function IS_LocalCharging()
     return true
 end
 
+local IS_GetAttackGoal
+
+local function IS_CurvePower()
+    local curves = IS_M.CurvedKicks
+    if type(curves) ~= "table" then return 0 end
+    if type(curves.IsEnabled) == "function" then
+        local ok, enabled = pcall(curves.IsEnabled)
+        if ok and enabled ~= true then return 0 end
+    end
+    if type(curves.GetPower) ~= "function" then return 0 end
+    local ok, value = pcall(curves.GetPower)
+    if ok and IS_Finite(value) then return math.clamp(value, 0, 1) end
+    return 0
+end
+
+local function IS_RollCurve()
+    local sign
+    if IS_Config.CurveRandomSide then
+        sign = math.random(0, 1) == 1 and 1 or -1
+        if IS_Roll.streak >= IS_Tune.MaxStreak and sign == IS_Roll.lastSign then
+            sign = -sign
+        end
+    else
+        sign = IS_Config.CurveSide == "Left" and -1 or 1
+    end
+    local scale = 1
+    if IS_Config.CurveRandomPower then
+        scale = IS_Tune.PowerFloor + math.random() * (1 - IS_Tune.PowerFloor)
+    end
+    IS_Roll.sign = sign
+    IS_Roll.scale = scale
+    IS_Roll.active = true
+    IS_Roll.solverAimPoint = nil
+    IS_Roll.solverGoalPoint = nil
+    IS_Roll.solverFallbackSign = nil
+    IS_Roll.solverGoal = nil
+    IS_Roll.manualOverride = false
+    IS_Roll.streak = sign == IS_Roll.lastSign and IS_Roll.streak + 1 or 1
+    IS_Roll.lastSign = sign
+end
+
+local function IS_CurveNearGoal()
+    if not IS_Config.CurveNearGoal then return true end
+    local goal = IS_GetAttackGoal and IS_GetAttackGoal() or nil
+    if not (goal and goal:IsA("BasePart")) then return false end
+    local char = IS_LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local origin = root and root.Position
+    local range = tonumber(IS_Config.CurveNearGoalRange)
+    if not (origin and IS_Finite(range)) then return false end
+    return (goal.Position - origin).Magnitude <= range
+end
+
+local function IS_CurveTarget(raw)
+    if not IS_Config.CurveAssist then return nil end
+    if not IS_LocalCharging() then
+        IS_Roll.active = false
+        return nil
+    end
+    if not IS_CurveNearGoal() then
+        IS_Roll.active = false
+        return nil
+    end
+    if IS_Finite(raw) and math.abs(raw) > IS_Tune.CurveManual then
+        IS_Roll.active = false
+        IS_Roll.manualOverride = true
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
+        return nil
+    end
+    IS_Roll.manualOverride = false
+    local power = IS_CurvePower()
+    if power <= 0 then return nil end
+    if not IS_Roll.active then IS_RollCurve() end
+    return IS_Roll.sign * IS_Roll.scale * power
+end
+
+local IS_CurveWatch = { charging = false }
+
+local function IS_CurveTick()
+    local charging = IS_LocalCharging()
+    if charging ~= IS_CurveWatch.charging then
+        IS_CurveWatch.charging = charging
+        IS_Roll.active = false
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
+        IS_Roll.manualOverride = false
+    end
+    if not charging then
+        IS_Roll.active = false
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
+        IS_Roll.manualOverride = false
+    end
+end
+
+local IS_CurveHooks = IS_Shared.CurveHooks
+if type(IS_CurveHooks) ~= "table" then
+    IS_CurveHooks = {}
+    IS_Shared.CurveHooks = IS_CurveHooks
+end
+
+local function IS_UninstallCurveHook()
+    local core = IS_M.KickCore
+    if not core then
+        IS_Shared.CurveHooked = false
+        IS_Shared.CurveSchema = nil
+        return
+    end
+    for index = #IS_CurveHooks, 1, -1 do
+        local record = IS_CurveHooks[index]
+        if record.object == core and core.LimitCurveChange == record.replacement then
+            pcall(function() core.LimitCurveChange = record.original end)
+            table.remove(IS_CurveHooks, index)
+        end
+    end
+    IS_Shared.CurveHooked = false
+    IS_Shared.CurveSchema = nil
+end
+
+local function IS_InstallCurveHook()
+    local core = IS_M.KickCore
+    if not (core and type(core.LimitCurveChange) == "function") then return false end
+    for index = #IS_CurveHooks, 1, -1 do
+        local record = IS_CurveHooks[index]
+        if record.object ~= core or core.LimitCurveChange ~= record.replacement then
+            table.remove(IS_CurveHooks, index)
+        end
+    end
+    if #IS_CurveHooks > 0 then
+        IS_Shared.CurveHooked = true
+        IS_Shared.CurveSchema = 2
+        return true
+    end
+    local original = core.LimitCurveChange
+    local function wrapper(current, target, dt)
+        if type(current) == "number" and type(target) == "number" then
+            local chosen = target
+            local resolve = IS_Shared.CurveResolve
+            if type(resolve) == "function" then
+                local okResolve, value = pcall(resolve, target)
+                if okResolve and IS_Finite(value) then chosen = value end
+            end
+            if IS_LocalCharging() then chosen = chosen * IS_Tune.CurveLimit end
+            return original(current, chosen, dt)
+        end
+        return original(current, target, dt)
+    end
+    local ok = pcall(function() core.LimitCurveChange = wrapper end)
+    if not (ok and core.LimitCurveChange == wrapper) then return false end
+    IS_CurveHooks[#IS_CurveHooks + 1] = { object = core, original = original, replacement = wrapper }
+    IS_Shared.CurveHooked = true
+    IS_Shared.CurveSchema = 2
+    return true
+end
 
 local IS_FlickState = IS_Shared.FlickState
 if type(IS_FlickState) ~= "table" then
@@ -490,7 +644,7 @@ if type(IS_FlickState) ~= "table" then
     IS_Shared.FlickState = IS_FlickState
 end
 do
-local IS_AimHookSchema = 2
+    local state = IS_FlickState
     local state = IS_FlickState
     if state.object and state.wrapper and state.original and state.object.SetDirection == state.wrapper then
         pcall(function() state.object.SetDirection = state.original end)
@@ -652,8 +806,6 @@ local function IS_MatchGoalPart()
     return nil
 end
 
-local IS_GetAttackGoal
-
 IS_GetAttackGoal = function()
     local tutorial = IS_M.Tutorial
     if tutorial and type(tutorial.GetGoalPart) == "function" then
@@ -669,594 +821,6 @@ IS_GetAttackGoal = function()
 end
 
 local GK
-local IS_AutoIntercept = {
-    nextScan = 0,
-    nextJumpAt = 0,
-    nextShotAt = 0,
-    jump = nil,
-    ballKey = nil,
-    engaged = false,
-    engagedUntil = 0,
-    lastLaunchAt = 0,
-    lastAction = nil,
-    lastPrediction = nil,
-    landingTarget = nil,
-    nextLandingAt = 0,
-    recoveryMove = nil,
-    recoveryCharacter = nil,
-    shooting = false,
-    kickInput = nil,
-    synthesizing = false,
-    inputFallback = false,
-    warned = {},
-}
-
-IS_AutoIntercept.Warn = function(key, message)
-    if IS_AutoIntercept.warned[key] then return end
-    IS_AutoIntercept.warned[key] = true
-    IS_Notify("Auto Intercept", message, "Warning", 6)
-end
-
-IS_AutoIntercept.HasManualMoveInput = function()
-    if IS_UserInput:GetFocusedTextBox() then return true end
-    for _, key in ipairs({
-        Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D,
-        Enum.KeyCode.Up, Enum.KeyCode.Left, Enum.KeyCode.Down, Enum.KeyCode.Right,
-    }) do
-        if IS_UserInput:IsKeyDown(key) then return true end
-    end
-    local ok, inputs = pcall(IS_UserInput.GetGamepadState, IS_UserInput, Enum.UserInputType.Gamepad1)
-    if ok and type(inputs) == "table" then
-        for _, input in ipairs(inputs) do
-            if input.KeyCode == Enum.KeyCode.Thumbstick1 and typeof(input.Position) == "Vector3"
-                and Vector2.new(input.Position.X, input.Position.Y).Magnitude > 0.2 then
-                return true
-            end
-        end
-    end
-    return false
-end
-
-IS_AutoIntercept.StopRecovery = function()
-    local state = IS_AutoIntercept
-    local character, owned = state.recoveryCharacter, state.recoveryMove
-    state.recoveryCharacter = nil
-    state.recoveryMove = nil
-    if not (character and character.Parent and owned and owned.Magnitude > 0.01) then return end
-    if IS_AutoIntercept.HasManualMoveInput() then return end
-
-    local controllers = IS_M.Controllers
-    if not (controllers and type(controllers.GetMoveCommand) == "function"
-        and type(controllers.SetMoveCommand) == "function") then return end
-    local ok, current = pcall(controllers.GetMoveCommand, character)
-    if ok and typeof(current) == "Vector3" and current.Magnitude > 0.05
-        and current.Unit:Dot(owned.Unit) > 0.9 then
-        pcall(controllers.SetMoveCommand, character, Vector3.zero)
-    end
-end
-
-IS_AutoIntercept.UpdateRecovery = function(character, root, target)
-    local state = IS_AutoIntercept
-    if not IS_Config.AutoInterceptRecovery or not target then
-        IS_AutoIntercept.StopRecovery()
-        return false
-    end
-    if IS_AutoIntercept.HasManualMoveInput() then
-        IS_AutoIntercept.StopRecovery()
-        return false
-    end
-    local controllers = IS_M.Controllers
-    if not (controllers and type(controllers.GetMoveCommand) == "function"
-        and type(controllers.SetMoveCommand) == "function") then
-        IS_AutoIntercept.StopRecovery()
-        IS_AutoIntercept.Warn("recovery-move", "The game movement command is unavailable; ball recovery is paused.")
-        return false
-    end
-    if state.recoveryCharacter and state.recoveryCharacter ~= character then
-        IS_AutoIntercept.StopRecovery()
-    end
-
-    local okCurrent, current = pcall(controllers.GetMoveCommand, character)
-    if not (okCurrent and typeof(current) == "Vector3") then
-        IS_AutoIntercept.StopRecovery()
-        IS_AutoIntercept.Warn("recovery-state", "Could not read the current movement command; ball recovery is paused.")
-        return false
-    end
-    if current.Magnitude > 0.05 then
-        if not state.recoveryMove or current.Unit:Dot(state.recoveryMove.Unit) < 0.9 then
-            IS_AutoIntercept.StopRecovery()
-            return false
-        end
-    end
-
-    local delta = IS_Flat(target - root.Position)
-    if delta.Magnitude > 90 or delta.Magnitude < 4.5 then
-        IS_AutoIntercept.StopRecovery()
-        return false
-    end
-    local direction = delta.Unit
-    local okMove = pcall(controllers.SetMoveCommand, character, direction)
-    if not okMove then
-        IS_AutoIntercept.StopRecovery()
-        IS_AutoIntercept.Warn("recovery-command", "Could not move toward the predicted ball landing point.")
-        return false
-    end
-    state.recoveryCharacter = character
-    state.recoveryMove = direction
-    return true
-end
-
-IS_AutoIntercept.PredictLanding = function(ballState, world, timestamp)
-    local physics = IS_M.Physics
-    if not (physics and type(physics.GetStateAtTime) == "function") then return nil end
-    local grounded = false
-    if math.abs(ballState.Velocity.Y) < 1 then
-        local radius = ballState.Radius
-        if not IS_Finite(radius) or radius <= 0 then radius = physics.BallRadius end
-        if not IS_Finite(radius) or radius <= 0 then radius = 1 end
-        local exclusions = {}
-        local character = IS_LocalPlayer.Character
-        if character then exclusions[#exclusions + 1] = character end
-        local renderer = IS_M.Renderer
-        if renderer and type(renderer.GetBall) == "function" then
-            local okBall, ball = pcall(renderer.GetBall)
-            if okBall and ball then exclusions[#exclusions + 1] = ball end
-        end
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        params.FilterDescendantsInstances = exclusions
-        params.RespectCanCollide = true
-        local ground = IS_Workspace:Raycast(
-            ballState.Position + Vector3.new(0, 0.2, 0),
-            Vector3.new(0, -radius - 1, 0),
-            params
-        )
-        if ground then
-            local gap = ballState.Position.Y - radius - ground.Position.Y
-            grounded = gap >= -0.8 and gap <= 0.6
-        end
-    end
-    local bufferA, bufferB = {}, {}
-    local previousVerticalSpeed = ballState.Velocity.Y
-    for index = 1, 40 do
-        local time = index * 0.1
-        local output = index % 2 == 1 and bufferA or bufferB
-        local ok, predicted = pcall(physics.GetStateAtTime, ballState, timestamp + time, world, output)
-        if not ok then
-            IS_AutoIntercept.Warn("landing-prediction", "Ball physics could not predict a landing point; recovery is paused.")
-            return nil
-        end
-        if not (type(predicted) == "table" and typeof(predicted.Position) == "Vector3"
-            and typeof(predicted.Velocity) == "Vector3") then
-            IS_AutoIntercept.Warn("landing-state", "Ball physics returned incomplete landing data; recovery is paused.")
-            return nil
-        end
-        if predicted.Mode == "Resting" then return predicted.Position end
-        if previousVerticalSpeed < -0.5 and predicted.Velocity.Y >= -0.5 then
-            return predicted.Position
-        end
-        if grounded and index >= 8 then return predicted.Position end
-        previousVerticalSpeed = predicted.Velocity.Y
-    end
-    return nil
-end
-
-IS_AutoIntercept.ReleaseInput = function()
-    local kickInput = IS_AutoIntercept.kickInput
-    IS_AutoIntercept.kickInput = nil
-    if kickInput and IS_M.ShootClient and type(IS_M.ShootClient.HandleInputEnded) == "function" then
-        if type(kickInput) == "table" then
-            pcall(function() kickInput.UserInputState = Enum.UserInputState.End end)
-        end
-        pcall(IS_M.ShootClient.HandleInputEnded, kickInput)
-    end
-    if IS_AutoIntercept.inputFallback then
-        local camera = IS_Workspace.CurrentCamera
-        local position = camera and Vector2.new(camera.ViewportSize.X * 0.5, camera.ViewportSize.Y * 0.5) or Vector2.zero
-        pcall(function()
-            IS_VirtualUser:Button1Up(position, camera and camera.CFrame or CFrame.identity)
-        end)
-        local ok, inputManager = pcall(game.GetService, game, "VirtualInputManager")
-        if ok and inputManager and type(inputManager.SendMouseButtonEvent) == "function" then
-            pcall(function()
-                inputManager:SendMouseButtonEvent(position.X, position.Y, 0, false, game, 0)
-            end)
-        end
-        IS_AutoIntercept.inputFallback = false
-    end
-    IS_AutoIntercept.shooting = false
-end
-
-IS_AutoIntercept.SendInput = function()
-    local controls, client = IS_M.Controls, IS_M.ShootClient
-    if controls and type(controls.IsAvailable) == "function" then
-        local okAvailable, available = pcall(controls.IsAvailable, "Kick")
-        if okAvailable and available ~= true then return false end
-    end
-    if controls and type(controls.CreateInput) == "function"
-        and client and type(client.HandleInputBegan) == "function"
-        and type(client.HandleInputEnded) == "function" then
-        local okInput, input = pcall(controls.CreateInput, "Kick")
-        if okInput and input then
-            if type(input) == "table" and input.UserInputState == nil then
-                pcall(function() input.UserInputState = Enum.UserInputState.Begin end)
-            end
-            IS_AutoIntercept.synthesizing = true
-            local okBegan = pcall(client.HandleInputBegan, input)
-            IS_AutoIntercept.synthesizing = false
-            if okBegan then
-                IS_AutoIntercept.kickInput = input
-                IS_AutoIntercept.inputFallback = false
-                return true
-            end
-        end
-    end
-
-    local camera = IS_Workspace.CurrentCamera
-    if not camera then return false end
-    local position = Vector2.new(camera.ViewportSize.X * 0.5, camera.ViewportSize.Y * 0.5)
-    local ok = pcall(function()
-        IS_VirtualUser:CaptureController()
-        IS_VirtualUser:Button1Down(position, camera.CFrame)
-    end)
-    if ok then
-        IS_AutoIntercept.inputFallback = true
-        return true
-    end
-
-    local okManager, inputManager = pcall(game.GetService, game, "VirtualInputManager")
-    if okManager and inputManager and type(inputManager.SendMouseButtonEvent) == "function" then
-        local okSend = pcall(function()
-            inputManager:SendMouseButtonEvent(position.X, position.Y, 0, true, game, 0)
-        end)
-        if okSend then
-            IS_AutoIntercept.inputFallback = true
-            return true
-        end
-    end
-    return false
-end
-
-IS_AutoIntercept.Shoot = function(ballPosition)
-    local state = IS_AutoIntercept
-    if state.shooting or os.clock() < state.nextShotAt or IS_LocalCharging() then return false end
-    if IS_UserInput:GetFocusedTextBox() then return false end
-
-    local action = type(state.SelectAction) == "function" and state.SelectAction(ballPosition) or nil
-    if not action or typeof(action.direction) ~= "Vector3" then
-        IS_AutoIntercept.Warn("goal", "Could not find the attacking goal; auto-shoot is paused.")
-        return false
-    end
-    local direction = action.direction
-    if direction.Magnitude < 0.001 then return false end
-    if not (IS_M.Aim and type(IS_M.Aim.SetDirection) == "function") then
-        IS_AutoIntercept.Warn("aim", "The game aim module is unavailable; auto-shoot is paused.")
-        return false
-    end
-
-    local aimed = pcall(function()
-        IS_M.Aim.SetDirection(direction.Unit)
-        if IS_M.ShootClient and type(IS_M.ShootClient.UpdateAim) == "function" then
-            IS_M.ShootClient.UpdateAim()
-        end
-    end)
-    if not aimed then
-        IS_AutoIntercept.Warn("aim-call", "Could not set the shot direction; auto-shoot is paused.")
-        return false
-    end
-    if not IS_AutoIntercept.SendInput() then
-        IS_AutoIntercept.Warn("input", "This executor could not simulate the game's kick input.")
-        return false
-    end
-
-    IS_AutoIntercept.StopRecovery()
-    state.shooting = true
-    state.nextShotAt = os.clock() + 1
-    state.engaged = false
-    state.lastAction = {
-        at = os.clock(),
-        direction = IS_FlatUnit(direction),
-        kind = action.kind,
-    }
-    state.landingTarget = nil
-    state.nextLandingAt = 0
-    task.delay(0.18, IS_AutoIntercept.ReleaseInput)
-    return true
-end
-
-IS_AutoIntercept.Contains = function(rootFrame, ballPosition, radius)
-    local hitboxes = IS_M.Hitboxes
-    local box = hitboxes and hitboxes.AirReceive
-    if box and typeof(box.Size) == "Vector3" and typeof(box.CFrameOffset) == "CFrame" then
-        local frame = rootFrame * box.CFrameOffset
-        local localPoint = frame:PointToObjectSpace(ballPosition)
-        local half = box.Size * 0.5 + Vector3.new(radius, radius, radius)
-        return math.abs(localPoint.X) <= half.X
-            and math.abs(localPoint.Y) <= half.Y
-            and math.abs(localPoint.Z) <= half.Z
-    end
-    return (rootFrame.Position - ballPosition).Magnitude <= 4.5
-end
-
-IS_AutoIntercept.UpdateJump = function()
-    local jump = IS_AutoIntercept.jump
-    if not jump then return end
-    if jump.character ~= IS_LocalPlayer.Character or not jump.root.Parent then
-        pcall(IS_M.Movement.ReleaseJump)
-        IS_AutoIntercept.jump = nil
-        return
-    end
-
-    local root = jump.root
-    local humanoid = jump.humanoid
-    local okLanded, landed = pcall(IS_M.Controllers.IsLanded, jump.character, humanoid)
-    if root.AssemblyLinearVelocity.Y > 2 and root.Position.Y > jump.initialY + 0.35
-        and not (okLanded and landed) then
-        if not jump.airborne then
-            jump.airborne = true
-            jump.launchedAt = os.clock()
-            IS_AutoIntercept.lastLaunchAt = jump.launchedAt
-        end
-        pcall(IS_M.Movement.ReleaseJump)
-    elseif not jump.airborne and os.clock() - jump.requestedAt > 0.35 then
-        pcall(IS_M.Movement.ReleaseJump)
-        IS_AutoIntercept.jump = nil
-    elseif jump.airborne and okLanded and landed then
-        IS_AutoIntercept.jump = nil
-    end
-end
-
-IS_AutoIntercept.Plan = function(root, humanoid, state, world, timestamp, radius)
-    local physics = IS_M.Physics
-    local movement = root.AssemblyLinearVelocity
-    if IS_M.Controllers and type(IS_M.Controllers.GetLocomotionVelocity) == "function" then
-        local okVelocity, velocity = pcall(IS_M.Controllers.GetLocomotionVelocity, IS_LocalPlayer.Character, humanoid)
-        if okVelocity and typeof(velocity) == "Vector3" then movement = velocity end
-    end
-    movement = IS_Flat(movement)
-
-    local jumpSpeed = humanoid.UseJumpPower and humanoid.JumpPower
-        or math.sqrt(math.max(0, 2 * IS_Workspace.Gravity * humanoid.JumpHeight))
-    local gravity = IS_Workspace.Gravity
-    if not (IS_Finite(jumpSpeed) and jumpSpeed > 0 and IS_Finite(gravity) and gravity > 0) then return nil end
-
-    local origin = state.Position
-    local offset = root.Position - origin
-    if offset.Magnitude < 0.001 then return 0 end
-    local relativeVelocity = state.Velocity - movement
-    if relativeVelocity:Dot(offset.Unit) <= 0.25 then return nil end
-
-    local startState = state
-    local bufferA, bufferB = {}, {}
-    local bestContact, bestJumpAt, bestPoint
-    local horizon, sampleStep, jumpStep = 0.88, 0.04, 0.04
-    local jumpFlight = 2 * jumpSpeed / gravity
-    for index = 1, math.floor(horizon / sampleStep) do
-        local time = index * sampleStep
-        local output = index % 2 == 1 and bufferA or bufferB
-        local okSample, predicted = pcall(physics.GetStateAtTime, startState, timestamp + time, world, output)
-        if not okSample or type(predicted) ~= "table" or typeof(predicted.Position) ~= "Vector3" then break end
-        if predicted.Mode == "Resting" then break end
-
-        local rootBase = root.CFrame + movement * time
-        local latestJump = math.floor(time / jumpStep) * jumpStep
-        for jumpAt = 0, latestJump, jumpStep do
-            local elapsed = time - jumpAt
-            if elapsed <= jumpFlight then
-                local rise = math.max(0, jumpSpeed * elapsed - 0.5 * gravity * elapsed * elapsed)
-                local rootFrame = rootBase + Vector3.new(0, rise, 0)
-                if IS_AutoIntercept.Contains(rootFrame, predicted.Position, radius) then
-                    if not bestContact or time < bestContact - sampleStep * 0.5
-                        or (math.abs(time - bestContact) <= sampleStep * 0.5 and jumpAt > bestJumpAt) then
-                        bestContact, bestJumpAt = time, jumpAt
-                        bestPoint = predicted.Position
-                    end
-                end
-            end
-        end
-        if bestContact and time > bestContact + sampleStep then break end
-    end
-    if bestContact then return math.max(0, bestJumpAt), bestContact, bestPoint end
-    return nil
-end
-
-IS_AutoIntercept.Tick = function()
-    local state = IS_AutoIntercept
-    if not IS_Running or not IS_Config.AutoIntercept then return end
-    IS_AutoIntercept.UpdateJump()
-    local now = os.clock()
-    if now < state.nextScan then return end
-    state.nextScan = now + 0.04
-
-    local character = IS_LocalPlayer.Character
-    local humanoid = IS_Humanoid(character)
-    local root = IS_Root(character)
-    if not (character and humanoid and root) or humanoid.Health <= 0 or GK.Enabled then
-        IS_AutoIntercept.StopRecovery()
-        state.engaged = false
-        return
-    end
-    local match = IS_M.Match
-    if match and type(match.IsGoalkeeperCharacter) == "function" then
-        local okKeeper, isKeeper = pcall(match.IsGoalkeeperCharacter, character)
-        if okKeeper and isKeeper then
-            IS_AutoIntercept.StopRecovery()
-            state.engaged = false
-            return
-        end
-    end
-
-    local renderer, physics = IS_M.Renderer, IS_M.Physics
-    if not (renderer and type(renderer.GetAuthoritativeMovementState) == "function"
-        and type(renderer.GetOwnedUserId) == "function"
-        and physics and type(physics.GetStateAtTime) == "function"
-        and IS_M.Movement and type(IS_M.Movement.Jump) == "function"
-        and IS_M.Controllers and type(IS_M.Controllers.IsLanded) == "function") then
-        IS_AutoIntercept.StopRecovery()
-        IS_AutoIntercept.Warn("modules", "Ball physics or jump modules are unavailable in this game build.")
-        return
-    end
-
-    local okOwner, owner = pcall(renderer.GetOwnedUserId)
-    if not okOwner then
-        IS_AutoIntercept.StopRecovery()
-        return
-    end
-    local okState, ballState, world = pcall(renderer.GetAuthoritativeMovementState)
-    if not (okState and type(ballState) == "table" and world
-        and typeof(ballState.Position) == "Vector3" and typeof(ballState.Velocity) == "Vector3") then
-        IS_AutoIntercept.StopRecovery()
-        return
-    end
-    local okTime, serverTime = pcall(function() return IS_Workspace:GetServerTimeNow() end)
-    if not (okTime and IS_Finite(serverTime)) then
-        IS_AutoIntercept.StopRecovery()
-        return
-    end
-    local timestamp = serverTime
-    if IS_Finite(ballState.UpdatedAt) then timestamp = math.max(timestamp, ballState.UpdatedAt) end
-    local okCurrent, current = pcall(physics.GetStateAtTime, ballState, timestamp, world, {})
-    if not (okCurrent and type(current) == "table"
-        and typeof(current.Position) == "Vector3" and typeof(current.Velocity) == "Vector3") then
-        IS_AutoIntercept.StopRecovery()
-        return
-    end
-
-    local okBallId, ballId = pcall(renderer.GetMatchBallId)
-    local ballKey = tostring(okBallId and ballId or "match-ball")
-    if state.ballKey ~= ballKey then
-        IS_AutoIntercept.StopRecovery()
-        state.ballKey = ballKey
-        state.engaged = false
-        state.lastLaunchAt = 0
-        state.lastAction = nil
-        state.landingTarget = nil
-        state.nextLandingAt = 0
-        state.lastPrediction = nil
-    end
-    if owner ~= nil and owner ~= IS_LocalPlayer.UserId then
-        IS_AutoIntercept.StopRecovery()
-        state.engaged = false
-        state.lastAction = nil
-        state.landingTarget = nil
-        state.nextLandingAt = 0
-        return
-    end
-
-    local radius = current.Radius
-    if not IS_Finite(radius) or radius <= 0 then
-        radius = physics.BallRadius
-    end
-    if not IS_Finite(radius) or radius <= 0 then radius = 1 end
-    local distance = (current.Position - root.Position).Magnitude
-    if state.engaged and now > state.engagedUntil then state.engaged = false end
-    local touchedAfterJump = state.lastLaunchAt > 0 and now - state.lastLaunchAt >= 0.08
-        and now - state.lastLaunchAt < 1.2 and distance <= radius + 3
-    if state.engaged and (owner == IS_LocalPlayer.UserId or touchedAfterJump) then
-        IS_AutoIntercept.StopRecovery()
-        if IS_AutoIntercept.Shoot(current.Position) then
-            state.engaged = false
-        end
-        return
-    end
-    if owner == IS_LocalPlayer.UserId then
-        IS_AutoIntercept.StopRecovery()
-        state.landingTarget = nil
-        state.nextLandingAt = 0
-        return
-    end
-    if state.jump or IS_LocalCharging() then
-        IS_AutoIntercept.StopRecovery()
-        return
-    end
-
-    local okLanded, landed = pcall(IS_M.Controllers.IsLanded, character, humanoid)
-    if not (okLanded and landed == true) then
-        IS_AutoIntercept.StopRecovery()
-        return
-    end
-    local delay, contact, interceptPoint = IS_AutoIntercept.Plan(root, humanoid, current, world, timestamp, radius)
-    if now >= state.nextLandingAt then
-        state.nextLandingAt = now + 0.12
-        state.landingTarget = IS_AutoIntercept.PredictLanding(ballState, world, timestamp)
-    end
-    local velocityDirection = IS_FlatUnit(current.Velocity)
-    state.lastPrediction = {
-        position = current.Position,
-        velocity = current.Velocity,
-        direction = velocityDirection,
-        interceptPoint = interceptPoint,
-        interceptTime = contact,
-        landingPoint = state.landingTarget,
-    }
-
-    if delay == nil or contact == nil then
-        local allowRecovery = true
-        if state.lastAction then
-            local actionAge = now - state.lastAction.at
-            local speed = IS_Flat(current.Velocity).Magnitude
-            local continuingKick = state.lastAction.direction and speed > 2
-                and velocityDirection:Dot(state.lastAction.direction) > 0.6
-            if actionAge < 0.25 then
-                allowRecovery = false
-            elseif actionAge < 1.5 and current.Mode ~= "Resting" and speed >= 2 and continuingKick then
-                allowRecovery = false
-            else
-                state.lastAction = nil
-            end
-        end
-        if allowRecovery then
-            IS_AutoIntercept.UpdateRecovery(character, root, state.landingTarget)
-        else
-            IS_AutoIntercept.StopRecovery()
-        end
-        return
-    end
-    if delay > 0.06 or now < state.nextJumpAt then
-        IS_AutoIntercept.UpdateRecovery(character, root, interceptPoint)
-        return
-    end
-    IS_AutoIntercept.StopRecovery()
-    local okJump, requested = pcall(IS_M.Movement.Jump)
-    state.nextJumpAt = now + 0.8
-    if not (okJump and requested) then
-        pcall(IS_M.Movement.ReleaseJump)
-        IS_AutoIntercept.Warn("jump", "The game rejected the automatic jump request.")
-        return
-    end
-    state.engaged = true
-    state.engagedUntil = now + math.max(1, contact + 0.75)
-    state.jump = {
-        requestedAt = now,
-        initialY = root.Position.Y,
-        character = character,
-        humanoid = humanoid,
-        root = root,
-    }
-end
-
-IS_AutoIntercept.Set = function(enabled)
-    local state = IS_AutoIntercept
-    IS_Config.AutoIntercept = enabled == true
-    if IS_Config.AutoIntercept then
-        state.nextScan = 0
-        state.warned = {}
-        state.lastPrediction = nil
-        return
-    end
-    state.engaged = false
-    state.lastAction = nil
-    state.landingTarget = nil
-    state.nextLandingAt = 0
-    state.lastPrediction = nil
-    IS_AutoIntercept.StopRecovery()
-    if state.jump then
-        pcall(function() IS_M.Movement.ReleaseJump() end)
-        state.jump = nil
-    end
-    if state.shooting then IS_AutoIntercept.ReleaseInput() end
-end
-
 local function IS_FlickBallOrigin()
     local renderer = IS_M.Renderer
     if renderer and type(renderer.GetBall) == "function" then
@@ -1307,7 +871,7 @@ end
 local function IS_FlickRandomSide()
     local side = math.random(0, 1) == 1 and "Right" or "Left"
     local state = IS_FlickState
-    if side == state.lastSide and (tonumber(state.streak) or 0) >= IS_Config.FlickMaxStreak then
+    if side == state.lastSide and (tonumber(state.streak) or 0) >= IS_Tune.MaxStreak then
         side = side == "Right" and "Left" or "Right"
     end
     state.streak = side == state.lastSide and (tonumber(state.streak) or 0) + 1 or 1
@@ -1432,6 +996,17 @@ local function IS_FlickTick()
     end
 end
 
+local function IS_FlickCurveTarget()
+    if not IS_Running or not IS_Config.FlickShot or not IS_FlickCharging() then return nil end
+    return 0
+end
+
+local function IS_ResolveCurve(raw)
+    local flick = IS_FlickCurveTarget()
+    if flick ~= nil then return flick end
+    return IS_CurveTarget(raw)
+end
+
 local function IS_FlickAimVector(state, origin)
     local point = IS_FlickPoint(state)
     if not (point and typeof(origin) == "Vector3") then return nil end
@@ -1525,8 +1100,8 @@ local function IS_InstallFlickAimHook()
     end
     local original = aim.SetDirection
     local function wrapper(direction)
-        if GK and type(GK.ClearAim) == "function" then
-            local ok, result = pcall(GK.ClearAim)
+        if GK and type(GK.CurveAim) == "function" then
+            local ok, result = pcall(GK.CurveAim)
             if ok and typeof(result) == "Vector3" then
                 original(result)
                 return
@@ -1705,9 +1280,12 @@ do
     for _, highlight in pairs(type(state.hazardHighlights) == "table" and state.hazardHighlights or {}) do
         pcall(function() highlight:Destroy() end)
     end
-    state.hazardHighlights = {}
-    state.hazardOn = false
-    state.hazardAt = 0
+    state.hazardHighlights = nil
+    state.hazardOn = nil
+    state.hazardAt = nil
+    state.HazardScan = nil
+    state.HazardSet = nil
+    state.HazardTick = nil
 end
 
 local function IS_GoalEspClear()
@@ -1994,77 +1572,6 @@ local function IS_Candidates()
     return list
 end
 
-IS_AutoIntercept.SelectAction = function(origin)
-    local goal = IS_GetAttackGoal()
-    if not (goal and goal:IsA("BasePart")) then return nil end
-    local attackDirection = IS_FlatUnit(goal.Position - origin)
-    if not attackDirection then return nil end
-
-    local goalDistance = IS_Flat(goal.Position - origin).Magnitude
-    local shotDirection
-    if GK and type(GK.GoalShotDirection) == "function" then
-        local ok, predicted = pcall(GK.GoalShotDirection, origin)
-        if ok and typeof(predicted) == "Vector3" then shotDirection = predicted end
-    end
-    if not shotDirection then
-        local shotTarget = goal.Position + goal.CFrame.UpVector * math.clamp(goal.Size.Y * 0.12, 0.5, 2)
-        shotDirection = shotTarget - origin
-    end
-    if shotDirection.Magnitude < 0.001 then return nil end
-    if goalDistance <= IS_Config.AutoInterceptShotRange then
-        return { kind = "shot", direction = shotDirection.Unit }
-    end
-
-    local entries = IS_Candidates()
-    local bestPass, bestScore
-    for _, receiver in ipairs(entries) do
-        if receiver.root.Parent and IS_SameTeam(receiver.actor) and not IS_IsKeeper(receiver.character) then
-            local offset = IS_Flat(receiver.root.Position - origin)
-            local distance = offset.Magnitude
-            if distance >= 10 and distance <= 110 then
-                local progress = offset.Unit:Dot(attackDirection)
-                if progress >= -0.15 then
-                    local velocity = receiver.root.AssemblyLinearVelocity
-                    if velocity.Magnitude > 32 then velocity = velocity.Unit * 32 end
-                    local flightTime = math.clamp(distance / 65, 0.12, 0.8)
-                    local target = receiver.root.Position + velocity * flightTime + Vector3.new(0, 0.75, 0)
-                    local targetOffset = IS_Flat(target - origin)
-                    local targetDistance = targetOffset.Magnitude
-                    if targetDistance >= 1 then
-                        local direction = targetOffset.Unit
-                        local nearestLane, nearestReceiver = math.huge, math.huge
-                        for _, other in ipairs(entries) do
-                            if other.root.Parent and not IS_SameTeam(other.actor) then
-                                local opponentVelocity = IS_Flat(other.root.AssemblyLinearVelocity)
-                                if opponentVelocity.Magnitude > 32 then
-                                    opponentVelocity = opponentVelocity.Unit * 32
-                                end
-                                local opponentPosition = other.root.Position + opponentVelocity * flightTime
-                                local relative = IS_Flat(opponentPosition - origin)
-                                local along = math.clamp(relative:Dot(direction), 0, targetDistance)
-                                local laneGap = (relative - direction * along).Magnitude
-                                nearestLane = math.min(nearestLane, laneGap)
-                                nearestReceiver = math.min(nearestReceiver,
-                                    IS_Flat(opponentPosition - target).Magnitude)
-                            end
-                        end
-                        local laneScore = math.clamp((nearestLane - 2) / 14, 0, 1)
-                        local spaceScore = math.clamp((nearestReceiver - 2) / 22, 0, 1)
-                        local distancePenalty = targetDistance / 240
-                        local score = progress * 0.45 + laneScore * 0.35 + spaceScore * 0.20 - distancePenalty
-                        if not bestScore or score > bestScore then
-                            bestScore = score
-                            bestPass = { kind = "pass", direction = target - origin, receiver = receiver.character }
-                        end
-                    end
-                end
-            end
-        end
-    end
-    if bestPass and bestScore >= 0.35 then return bestPass end
-    return { kind = "shot", direction = shotDirection.Unit }
-end
-
 IS_M._barricadeCache = { at = 0, list = {} }
 
 local function IS_BarricadeParts()
@@ -2087,127 +1594,6 @@ local function IS_BarricadeParts()
     IS_M._barricadeCache.list = list
     return list
 end
-
-IS_GoalEsp.HazardScan = function()
-    local state = IS_GoalEsp
-    local targets, seen = {}, {}
-    local tokens = {
-        "hazard", "lava", "spike", "laser", "killplane", "killzone",
-        "killbrick", "damagezone", "trap", "acid", "toxic", "death",
-    }
-    local function isHazardName(instance)
-        local name = string.lower(instance.Name)
-        for _, token in ipairs(tokens) do
-            if string.find(name, token, 1, true) then return true end
-        end
-        return false
-    end
-    local function isMarked(instance)
-        return instance:GetAttribute("Hazard") == true
-            or instance:GetAttribute("IsHazard") == true
-            or instance:GetAttribute("KillOnTouch") == true
-            or instance:GetAttribute("DamageOnTouch") == true
-            or instance:GetAttribute("CanDamage") == true
-    end
-    local function add(instance)
-        if typeof(instance) ~= "Instance" then return end
-        if instance:IsA("BasePart") then
-            if instance:IsDescendantOf(IS_Workspace) and not seen[instance] then
-                seen[instance] = true
-                targets[#targets + 1] = instance
-            end
-        elseif instance:IsA("Model") then
-            for _, descendant in ipairs(instance:GetDescendants()) do
-                add(descendant)
-            end
-        end
-    end
-
-    for _, part in ipairs(IS_BarricadeParts()) do add(part) end
-
-    local collectionService = game:GetService("CollectionService")
-    for _, tag in ipairs({ "Hazard", "DamageZone", "KillZone", "KillPlane", "KillBrick", "Lava", "Spike", "Laser" }) do
-        local ok, tagged = pcall(collectionService.GetTagged, collectionService, tag)
-        if ok and type(tagged) == "table" then
-            for _, instance in ipairs(tagged) do add(instance) end
-        end
-    end
-
-    local map = IS_Workspace:FindFirstChild("Map")
-    if map then
-        for _, part in ipairs(map:GetDescendants()) do
-            if part:IsA("BasePart") then
-                local cursor = part
-                while cursor and cursor ~= map do
-                    if isHazardName(cursor) or isMarked(cursor) then
-                        add(part)
-                        break
-                    end
-                    cursor = cursor.Parent
-                end
-            end
-        end
-    end
-
-    local highlights = state.hazardHighlights
-    for _, part in ipairs(targets) do
-        local highlight = highlights[part]
-        if not (highlight and highlight.Parent) then
-            local ok, created = pcall(function()
-                local instance = Instance.new("Highlight")
-                instance.Name = "IS_HazardESP"
-                instance.Adornee = part
-                instance.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                instance.FillColor = Color3.fromRGB(255, 72, 72)
-                instance.FillTransparency = 0.78
-                instance.OutlineColor = Color3.fromRGB(255, 100, 80)
-                instance.OutlineTransparency = 0
-                instance.Parent = part
-                return instance
-            end)
-            if ok and created then highlights[part] = created end
-        end
-    end
-    for part, highlight in pairs(highlights) do
-        if not seen[part] or not part.Parent then
-            pcall(function() highlight:Destroy() end)
-            highlights[part] = nil
-        end
-    end
-end
-
-IS_GoalEsp.HazardSet = function(enabled)
-    local state = IS_GoalEsp
-    state.hazardOn = enabled == true
-    if state.hazardOn then
-        state.hazardAt = 0
-        local ok, err = pcall(state.HazardScan)
-        if not ok then
-            state.hazardOn = false
-            for _, highlight in pairs(state.hazardHighlights) do
-                pcall(function() highlight:Destroy() end)
-            end
-            state.hazardHighlights = {}
-            IS_Notify("Hazard ESP", "Could not scan hazards: " .. tostring(err), "Error", 6)
-            return false
-        end
-        return
-    end
-    for _, highlight in pairs(state.hazardHighlights) do
-        pcall(function() highlight:Destroy() end)
-    end
-    state.hazardHighlights = {}
-end
-
-IS_GoalEsp.HazardTick = function()
-    local state = IS_GoalEsp
-    if not state.hazardOn then return end
-    local now = os.clock()
-    if now - state.hazardAt < 0.4 then return end
-    state.hazardAt = now
-    state.HazardScan()
-end
-
 
 local IS_Slides = setmetatable({}, { __mode = "k" })
 local IS_Kicks = setmetatable({}, { __mode = "k" })
@@ -2625,91 +2011,7 @@ local GKCfg = {
     ownCrossingPreferDepth = 14, volleyAllowDepth = 24,
     diveBypassEta = 0.3, diveBypassRange = 6,
     antiFlyVelocityY = 12, antiFlyHeight = 6,
-    silentPresentation = false,
-    clearLeadPerStud = 0.01, clearLeadMin = 0.08, clearLeadMax = 0.9,
 }
-
-GK.ClearAim = function()
-    if IS_Config.KeeperClearAssist ~= true then return nil end
-    local character = IS_LocalPlayer.Character
-    if not (character and IS_IsKeeper(character)) then return nil end
-
-    local client = IS_M.ShootClient
-    if not (client and type(client.IsForcedClearCharging) == "function") then return nil end
-    local okClear, clearing = pcall(client.IsForcedClearCharging)
-    if not (okClear and clearing == true) then return nil end
-
-    local goal = IS_GetAttackGoal()
-    local renderer = IS_M.Renderer
-    if not (goal and goal:IsA("BasePart") and renderer and type(renderer.GetBall) == "function") then
-        return nil
-    end
-    local okBall, ball = pcall(renderer.GetBall)
-    if not (okBall and ball and ball:IsA("BasePart")) then return nil end
-    local origin = ball.Position
-    local attackDirection = IS_FlatUnit(goal.Position - origin)
-    if not attackDirection then return nil end
-
-    local entries = IS_Candidates()
-    local teammate = {}
-    for _, entry in ipairs(entries) do
-        teammate[entry] = IS_SameTeam(entry.actor)
-    end
-
-    local bestDirection, bestScore
-    for _, entry in ipairs(entries) do
-        if teammate[entry] and not IS_IsKeeper(entry.character) and entry.root.Parent then
-            local distance = (entry.root.Position - origin).Magnitude
-            if distance >= 8 and distance <= 160 then
-                local lead = math.clamp(distance * GKCfg.clearLeadPerStud,
-                    GKCfg.clearLeadMin, GKCfg.clearLeadMax)
-                local velocity = entry.root.AssemblyLinearVelocity
-                if velocity.Magnitude > 36 then velocity = velocity.Unit * 36 end
-                local target = entry.root.Position + velocity * lead + Vector3.new(0, 1.25, 0)
-                local delta = target - origin
-                local flatDelta = IS_Flat(delta)
-                if flatDelta.Magnitude > 0.01 then
-                    local forward = flatDelta.Unit:Dot(attackDirection)
-                    if forward > -0.25 then
-                        local nearestOpponent = 40
-                        for _, other in ipairs(entries) do
-                            if not teammate[other] then
-                                nearestOpponent = math.min(nearestOpponent,
-                                    (IS_Flat(other.root.Position - target)).Magnitude)
-                            end
-                        end
-                        local score = forward * 3
-                            + math.min(nearestOpponent, 40) / 40
-                            - distance / 200
-                        if not bestScore or score > bestScore then
-                            bestScore = score
-                            bestDirection = delta.Unit
-                        end
-                    end
-                end
-            end
-        end
-    end
-    return bestDirection
-end
-
-GK.SetClearAssist = function(enabled)
-    IS_Config.KeeperClearAssist = enabled == true
-    if IS_Config.KeeperClearAssist then
-        local client, renderer, teams = IS_M.ShootClient, IS_M.Renderer, IS_M.Teams
-        if not (client and type(client.IsForcedClearCharging) == "function"
-            and renderer and type(renderer.GetBall) == "function"
-            and teams and type(teams.GetActorTeamName) == "function"
-            and IS_InstallFlickAimHook()) then
-            IS_Config.KeeperClearAssist = false
-            IS_Notify("Keeper Clear Assist", "Keeper clear or aim modules are unavailable.", "Error", 6)
-            return false
-        end
-    elseif not IS_Config.FlickShot then
-        IS_UninstallFlickAimHook()
-    end
-    return true
-end
 
 local GK_RP = RaycastParams.new()
 GK_RP.FilterType = Enum.RaycastFilterType.Exclude
@@ -2724,6 +2026,86 @@ local GK_Excl = { at = 0, char = nil, list = {} }
 
 local function GKFlat(v)
     return Vector3.new(v.X, 0, v.Z)
+end
+
+GK.CurveAim = function()
+    local character = IS_LocalPlayer.Character
+    if not IS_Config.CurveAssist or IS_Config.FlickShot or IS_Roll.manualOverride
+        or not IS_LocalCharging() or not IS_CurveNearGoal()
+        or (character and IS_IsKeeper(character)) or IS_CurvePower() <= 0 then
+        return nil
+    end
+
+    local goal = IS_GetAttackGoal()
+    if not (goal and goal:IsA("BasePart")) then return nil end
+    local origin = IS_FlickBallOrigin()
+    if not origin then return nil end
+    local toGoal = IS_Flat(goal.Position - origin)
+    local distance = toGoal.Magnitude
+    if distance < 1 then return nil end
+    local target, wideTarget, fallbackSign
+    if IS_Roll.solverGoal == goal
+        and typeof(IS_Roll.solverAimPoint) == "Vector3"
+        and typeof(IS_Roll.solverGoalPoint) == "Vector3" then
+        wideTarget = IS_Roll.solverAimPoint
+        target = IS_Roll.solverGoalPoint
+        fallbackSign = IS_Roll.solverFallbackSign
+    else
+        if not IS_Roll.active then IS_RollCurve() end
+        local attackDirection = toGoal.Unit
+        local attackerRight = IS_FlatUnit(attackDirection:Cross(Vector3.yAxis))
+        local widthAxis = IS_FlatUnit(goal.CFrame.RightVector) or attackerRight
+        if not (attackerRight and widthAxis) then return nil end
+        local widthSign = widthAxis:Dot(attackerRight) >= 0 and 1 or -1
+
+        local preferredSide = IS_Roll.sign
+        local keeperSide, nearestKeeper = nil, math.huge
+        for _, entry in ipairs(IS_Candidates()) do
+            if not IS_SameTeam(entry.actor) and IS_IsKeeper(entry.character) and entry.root.Parent then
+                local offset = entry.root.Position - goal.Position
+                local separation = offset.Magnitude
+                if separation < nearestKeeper then
+                    nearestKeeper = separation
+                    keeperSide = IS_Flat(offset):Dot(attackerRight)
+                end
+            end
+        end
+        local targetSide = preferredSide
+        if keeperSide and math.abs(keeperSide) > 0.75 then
+            targetSide = keeperSide > 0 and -1 or 1
+        end
+        fallbackSign = targetSide > 0 and -1 or 1
+
+        local radius = IS_M.Physics and IS_M.Physics.BallRadius or 1
+        if not IS_Finite(radius) or radius <= 0 then radius = 1 end
+        local safeHalfWidth = math.max(0.5, goal.Size.X * 0.5 - radius - IS_Tune.CurvePostMargin)
+        local safeHalfHeight = math.max(0.5, goal.Size.Y * 0.5 - radius - IS_Tune.CurveCrossbarMargin)
+        local targetHeight = math.min(math.max(0.5, goal.Size.Y * 0.12), safeHalfHeight)
+        target = goal.Position
+            + widthAxis * (targetSide * widthSign * safeHalfWidth)
+            + goal.CFrame.UpVector * targetHeight
+        local wideOffset = math.min(
+            math.clamp(distance * 0.16, IS_Tune.CurveWideMin, IS_Tune.CurveWideMax),
+            distance * math.tan(IS_Tune.CurveWideAngle)
+        )
+        wideTarget = target + widthAxis * (targetSide * widthSign * wideOffset)
+        IS_Roll.solverAimPoint = wideTarget
+        IS_Roll.solverGoalPoint = target
+        IS_Roll.solverFallbackSign = fallbackSign
+        IS_Roll.solverGoal = goal
+    end
+
+    local aimDirection = wideTarget - origin
+    if aimDirection.Magnitude < 0.001 then return nil end
+    aimDirection = aimDirection.Unit
+
+    local shotRight = IS_FlatUnit(aimDirection:Cross(Vector3.yAxis))
+    local inward = IS_Flat(target - wideTarget)
+    local inwardDot = shotRight and inward:Dot(shotRight) or 0
+    local curveSign = math.abs(inwardDot) > 0.001 and (inwardDot > 0 and 1 or -1)
+        or fallbackSign or IS_Roll.sign
+    IS_Roll.sign = curveSign
+    return aimDirection
 end
 
 local function GKNum(n)
@@ -2834,60 +2216,6 @@ GK.IsGoalCrossing = function(context, position, radius)
     return math.abs(delta:Dot(context.right)) <= GKGoalHalfWidth(context) + margin
         and math.abs(delta.Y) <= GK.GoalHalfHeight(context) + margin
         and math.abs(delta:Dot(context.forward)) <= halfDepth + margin
-end
-
-GK.GoalShotDirection = function(origin, leadTime, preferredSide)
-    local goal = IS_GetAttackGoal()
-    if not (goal and goal:IsA("BasePart") and typeof(origin) == "Vector3") then return nil end
-    local attackDirection = IS_FlatUnit(goal.Position - origin)
-    if not attackDirection then return nil end
-    local attackerRight = IS_FlatUnit(attackDirection:Cross(Vector3.yAxis))
-    local widthAxis = IS_FlatUnit(goal.CFrame.RightVector) or attackerRight
-    if not (attackerRight and widthAxis) then return nil end
-
-    local distance = (goal.Position - origin).Magnitude
-    if not IS_Finite(leadTime) or leadTime < 0 then
-        leadTime = math.clamp(distance / 60, 0.1, 0.8)
-    end
-    local nearestKeeper, keeperSide, keeperVelocity = math.huge, nil, 0
-    local keeperRange = math.max(50, goal.Size.X * 1.5)
-    for _, entry in ipairs(IS_Candidates()) do
-        if entry.root.Parent and not IS_SameTeam(entry.actor) and IS_IsKeeper(entry.character) then
-            local offset = entry.root.Position - goal.Position
-            local separation = offset.Magnitude
-            if separation < nearestKeeper and separation <= keeperRange then
-                nearestKeeper = separation
-                local velocity = IS_Flat(entry.root.AssemblyLinearVelocity)
-                keeperVelocity = velocity:Dot(attackerRight)
-                keeperSide = IS_Flat(offset):Dot(attackerRight) + math.clamp(keeperVelocity, -32, 32) * leadTime
-            end
-        end
-    end
-
-    local targetSide = preferredSide == -1 and -1 or 1
-    if IS_Config.ShotPlacement == "Center" then
-        targetSide = 0
-    elseif IS_Config.ShotPlacement == "Left" then
-        targetSide = -1
-    elseif IS_Config.ShotPlacement == "Right" then
-        targetSide = 1
-    elseif keeperSide and math.abs(keeperSide) > 0.75 then
-        targetSide = keeperSide > 0 and -1 or 1
-    elseif keeperSide and math.abs(keeperVelocity) > 1.25 then
-        targetSide = keeperVelocity > 0 and -1 or 1
-    end
-
-    local radius = IS_M.Physics and IS_M.Physics.BallRadius or 1
-    if not IS_Finite(radius) or radius <= 0 then radius = 1 end
-    local safeHalfWidth = math.max(0, goal.Size.X * 0.5 - radius - IS_Config.ShotPostClearance)
-    local safeHalfHeight = math.max(0, goal.Size.Y * 0.5 - radius - IS_Tune.ShotCrossbarMargin)
-    local widthSign = widthAxis:Dot(attackerRight) >= 0 and 1 or -1
-    local target = goal.Position
-        + widthAxis * (targetSide * widthSign * safeHalfWidth)
-        + goal.CFrame.UpVector * math.min(math.max(0.5, goal.Size.Y * 0.12), safeHalfHeight)
-    local direction = target - origin
-    if direction.Magnitude < 0.001 then return nil end
-    return direction.Unit
 end
 
 local function GKBarricadeDepth(context)
@@ -3919,9 +3247,7 @@ local function GKRequestDive(f, plan, force)
         local sent = GKM.Protocol.Send(command)
         assert(GKNum(sent) and command.ActionId == sent, "Sender returned unexpected id")
         GKS.pending = { id = sent, ballId = fresh.ballId }
-        if not GKCfg.silentPresentation then
-            pcall(GKM.Presentation.Play, fresh.character, commit.token, fresh.at)
-        end
+        pcall(GKM.Presentation.Play, fresh.character, commit.token, fresh.at)
     end)
 
     if not ok then
@@ -4921,15 +4247,16 @@ end
 
 IS_Shared.Unload = function()
     if not IS_Running then return end
-    IS_AutoIntercept.Set(false)
-    IS_Config.KeeperClearAssist = false
     IS_Running = false
     IS_Config.AutoDribble = false
+    IS_Config.CurveAssist = false
     IS_Config.FlickShot = false
     IS_Config.GoalESP = false
+    IS_Roll.active = false
+    IS_Shared.CurveResolve = nil
+    IS_UninstallCurveHook()
     IS_UninstallFlickHook()
     IS_GoalEspStop()
-    IS_GoalEsp.HazardSet(false)
     IS_StaminaFallback.on = false
     GK.Enabled = false
     if GK.Loaded then GKReleaseAll() end
@@ -4950,10 +4277,22 @@ end
 IS_Shared.OnModulesLoaded = function()
     if not IS_Running then return end
     IS_Shared.Modules = IS_M
+    IS_Shared.CurveResolve = IS_ResolveCurve
     IS_LoadSlide()
-    if IS_Config.KeeperClearAssist then GK.SetClearAssist(true) end
+    local curveHooked = true
+    if IS_Config.CurveAssist or IS_Config.FlickShot then
+        curveHooked = IS_InstallCurveHook()
+    end
+    if IS_Config.CurveAssist and not curveHooked then
+        IS_Notify("Curved shots", "Curve bending is unavailable in this game build.", "Warning", 6)
+    end
+    if IS_Config.CurveAssist and not IS_InstallFlickAimHook() then
+        IS_Notify("Curved shots", "The goal-aim solver is unavailable in this game build.", "Warning", 6)
+    end
     if IS_Config.FlickShot and not IS_InstallFlickHook() then
         IS_Config.FlickShot = false
+    elseif IS_Config.FlickShot and not curveHooked then
+        IS_Notify("Flick Shot", "Curve bend is unavailable, so the shot will only fake and aim.", "Warning", 6)
     end
     if IS_Slide.ready then
         IS_ConnectAttackWatch()
@@ -5011,26 +4350,16 @@ end
 
 IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     if not IS_Running then return end
+    pcall(IS_CurveTick)
     pcall(IS_FlickTick)
     pcall(IS_GoalEspTick)
     pcall(IS_DribbleTick, false)
-    local okHazard, hazardError = pcall(IS_GoalEsp.HazardTick)
-    if not okHazard then
-        IS_GoalEsp.HazardSet(false)
-        IS_Notify("Hazard ESP", "Disabled after an error: " .. tostring(hazardError), "Warning", 6)
-    end
-    local okIntercept, interceptError = pcall(IS_AutoIntercept.Tick)
-    if not okIntercept then
-        IS_AutoIntercept.Set(false)
-        IS_AutoIntercept.Warn("runtime", "Disabled after an error: " .. tostring(interceptError))
-    end
     pcall(GKTick, dt)
 end))
 
 local IS_Tabs = {
     Main = IS_Shared.StartupTab,
     Striker = IS_Window:AddTab({ Title = "Striker", Icon = "target" }),
-    Movement = IS_Window:AddTab({ Title = "Movement", Icon = "move" }),
     Keeper = IS_Window:AddTab({ Title = "Goalkeeper", Icon = "shield" }),
     Server = IS_Window:AddTab({ Title = "Server", Icon = "globe" }),
     Settings = IS_Window:AddTab({ Title = "Settings", Icon = "settings" }),
@@ -5040,7 +4369,7 @@ local IS_Tabs = {
 IS_Tabs.Main:AddSection({ Title = "about" })
 IS_Tabs.Main:AddParagraph({
     Title = "Objective",
-    Content = "Keeper-aware shooting, dribble, goalkeeper and stamina features for Illegal Soccer, focused on quality of life without breaking the game experience.",
+    Content = "Curve Assist, dribble, goalkeeper and stamina features for Illegal Soccer, focused on quality of life without breaking the game experience.",
 })
 IS_Tabs.Main:AddParagraph({
     Title = "Local & Security",
@@ -5050,7 +4379,7 @@ IS_Tabs.Main:AddParagraph({
 IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.8:\n- Removes Curve Assist, One-tap Kick, and Perfect Charge\n- Keeps keeper-aware shot placement and post clearance for Auto Intercept and keeper clears\n\nPrevious fixes v1.9.7:\n- Tries direct protected module require before the asynchronous fallback and reports the exact missing module paths\n\nPrevious fixes v1.9.5:\n- Shows the main window and a startup status before feature initialization; provides cleanup if startup is interrupted\n\nPrevious fixes v1.9.4:\n- Restored executor HTTP request fallbacks for UI downloads while keeping direct window startup for compatibility\n\nPrevious fixes v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.9:\n- Matches Akira's gameplay feature set and restores Curve Assist controls\n- Removes Auto Intercept, Hazard ESP, Keeper Clear Assist, Silent GK Mode, and extra shot/streak settings\n\nPrevious fixes v1.9.8:\n- Removed unsupported One-tap Kick and Perfect Charge\n\nPrevious fixes v1.9.7:\n- Tries direct protected module require before the asynchronous fallback and reports the exact missing module paths\n\nPrevious fixes v1.9.5:\n- Shows the main window and a startup status before feature initialization; provides cleanup if startup is interrupted\n\nPrevious fixes v1.9.4:\n- Restored executor HTTP request fallbacks for UI downloads while keeping direct window startup for compatibility\n\nPrevious fixes v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
 })
 IS_Tabs.Main:AddParagraph({
     Title = "Startup diagnostics",
@@ -5068,24 +4397,16 @@ IS_Tabs.Main:AddToggle({
         return IS_GoalEspSet(state == true)
     end,
 })
-IS_Tabs.Main:AddToggle({
-    Title = "Hazard ESP",
-    Description = "Highlights placed barricades and tagged or named map hazards",
-    Flag = "IS_HazardESP",
-    Default = false,
-    Callback = IS_GoalEsp.HazardSet,
-})
-
-IS_Tabs.Movement:AddSection({ Title = "stamina" })
-IS_Tabs.Movement:AddToggle({
+IS_Tabs.Striker:AddSection({ Title = "player" })
+IS_Tabs.Striker:AddToggle({
     Title = "Infinite Stamina",
     Description = "Applies once when enabled and restores after character respawn",
     Flag = "IS_InfStamina",
     Default = IS_Config.InfStamina,
     Callback = IS_ToggleInfStamina,
 })
-IS_Tabs.Movement:AddSection({ Title = "dribble" })
-IS_Tabs.Movement:AddToggle({
+IS_Tabs.Striker:AddSection({ Title = "dribble" })
+local IS_DribbleToggle = IS_Tabs.Striker:AddToggle({
     Title = "Auto Dribble",
     Description = "Dodges slide tackles and shots aimed at you",
     Flag = "IS_AutoDribble",
@@ -5099,61 +4420,105 @@ IS_Tabs.Movement:AddToggle({
         IS_Config.AutoDribble = state
     end,
 })
-IS_Tabs.Movement:AddParagraph({
+IS_Tabs.Striker:AddKeybind({
+    Title = "Auto Dribble Toggle",
+    Description = "Key to toggle Auto Dribble",
+    Flag = "IS_AutoDribbleKey",
+    Default = Enum.KeyCode.Z,
+    Callback = function()
+        IS_DribbleToggle:Set(not IS_DribbleToggle.Value)
+    end,
+})
+IS_Tabs.Striker:AddParagraph({
     Title = "Dribble cooldown",
     Content = "The game blocks Dribble for a few seconds after each use, so back to back threats can still land.",
 })
 
 IS_Tabs.Striker:AddSection({ Title = "shooting" })
 IS_Tabs.Striker:AddToggle({
-    Title = "Auto Intercept",
-    Description = "Predicts the best jump time, shoots near goal, and otherwise kick-passes to a safe teammate",
-    Flag = "IS_AutoIntercept",
-    Default = IS_Config.AutoIntercept,
-    Callback = IS_AutoIntercept.Set,
-})
-IS_Tabs.Striker:AddToggle({
-    Title = "Auto ball recovery",
-    Description = "Moves toward a predicted landing or rolling-ball intercept point after a miss or rebound; manual movement takes priority",
-    Flag = "IS_AutoInterceptRecovery",
-    Default = IS_Config.AutoInterceptRecovery,
-    Callback = function(enabled)
-        IS_Config.AutoInterceptRecovery = enabled == true
-        if not IS_Config.AutoInterceptRecovery then IS_AutoIntercept.StopRecovery() end
-    end,
-})
-IS_Tabs.Striker:AddSlider({
-    Title = "Auto shot range",
-    Description = "Prefer a goal shot inside this distance; otherwise pass forward when a safe teammate is available",
-    Min = 15, Max = 120, Default = IS_Config.AutoInterceptShotRange, Step = 5,
-    Flag = "IS_AutoInterceptShotRange",
-    Callback = function(value)
-        if IS_Finite(value) then IS_Config.AutoInterceptShotRange = math.clamp(value, 15, 120) end
+    Title = "Curved shots",
+    Description = "Aims wide and bends the ball back into a safe goal opening, favoring the side opposite the keeper",
+    Flag = "IS_CurveAssist",
+    Default = IS_Config.CurveAssist,
+    Callback = function(state)
+        IS_Config.CurveAssist = state == true
+        IS_Roll.active = false
+        IS_Roll.solverAimPoint = nil
+        IS_Roll.solverGoalPoint = nil
+        IS_Roll.solverFallbackSign = nil
+        IS_Roll.solverGoal = nil
+        if IS_Config.CurveAssist then
+            if not IS_InstallCurveHook() then
+                IS_Config.CurveAssist = false
+                IS_Notify("Curved shots", "Not available in this game build.", "Error", 6)
+                return false
+            elseif not IS_InstallFlickAimHook() then
+                IS_Notify("Curved shots", "Curve assist is active, but goal-aware aiming is unavailable in this game build.", "Warning", 6)
+            end
+        elseif not IS_Config.FlickShot then
+            IS_UninstallCurveHook()
+            IS_UninstallFlickAimHook()
+        end
     end,
 })
 IS_Tabs.Striker:AddDropdown({
-    Title = "Shot placement",
-    Description = "Auto aims opposite a detected keeper; the setting also controls predictive Auto Intercept shots and keeper clears",
-    Values = { "Auto", "Center", "Left", "Right" },
-    Default = IS_Config.ShotPlacement,
-    Flag = "IS_ShotPlacement",
+    Title = "Curve side",
+    Description = "Sets the preferred curve side",
+    Values = { "Right", "Left" },
+    Default = IS_Config.CurveSide,
+    Flag = "IS_CurveSide",
     Callback = function(value)
-        IS_Config.ShotPlacement = value
+        IS_Config.CurveSide = value == "Left" and "Left" or "Right"
+        IS_Roll.active = false
+    end,
+})
+IS_Tabs.Striker:AddToggle({
+    Title = "Random side",
+    Description = "Randomizes the preferred side each shot if no keeper side is detected",
+    Flag = "IS_CurveRandomSide",
+    Default = IS_Config.CurveRandomSide,
+    Callback = function(state)
+        IS_Config.CurveRandomSide = state == true
+        IS_Roll.active = false
+    end,
+})
+IS_Tabs.Striker:AddToggle({
+    Title = "Random strength",
+    Description = "Varies the bend between half and full strength",
+    Flag = "IS_CurveRandomPower",
+    Default = IS_Config.CurveRandomPower,
+    Callback = function(state)
+        IS_Config.CurveRandomPower = state == true
+        IS_Roll.active = false
+    end,
+})
+IS_Tabs.Striker:AddToggle({
+    Title = "Curved only near goal",
+    Description = "Only bends shots when you are close to the attacking goal",
+    Flag = "IS_CurveNearGoal",
+    Default = IS_Config.CurveNearGoal,
+    Callback = function(state)
+        IS_Config.CurveNearGoal = state == true
+        IS_Roll.active = false
     end,
 })
 IS_Tabs.Striker:AddSlider({
-    Title = "Post clearance",
-    Description = "Extra margin from the goal posts for predictive Auto Intercept shots and keeper clears",
-    Min = 0, Max = 6, Default = IS_Config.ShotPostClearance, Step = 0.25,
-    Flag = "IS_ShotPostClearance",
+    Title = "Goal range",
+    Description = "How close to the goal curved shots start working",
+    Min = IS_Tune.NearGoalMin,
+    Max = IS_Tune.NearGoalMax,
+    Default = IS_Config.CurveNearGoalRange,
+    Step = IS_Tune.NearGoalStep,
+    Flag = "IS_CurveNearGoalRange",
     Callback = function(value)
         if IS_Finite(value) then
-            IS_Config.ShotPostClearance = math.clamp(value, 0, 6)
+            IS_Config.CurveNearGoalRange = math.clamp(value, IS_Tune.NearGoalMin, IS_Tune.NearGoalMax)
+            IS_Roll.active = false
         end
     end,
 })
 IS_Tabs.Striker:AddSection({ Title = "flick shot" })
-IS_Tabs.Striker:AddToggle({
+local IS_FlickToggle = IS_Tabs.Striker:AddToggle({
     Title = "Flick Shot",
     Description = "Fakes one corner while charging, then snaps the shot aim to the other corner",
     Flag = "IS_FlickShot",
@@ -5162,20 +4527,34 @@ IS_Tabs.Striker:AddToggle({
         IS_Config.FlickShot = state == true
         if IS_Config.FlickShot then
             local hooked = IS_InstallFlickHook()
+            local curved = IS_InstallCurveHook()
             if not hooked then
                 IS_Config.FlickShot = false
                 IS_UninstallFlickHook()
                 IS_Notify("Flick Shot", "Not available in this game build.", "Error", 6)
                 return false
+            elseif not curved then
+                IS_Notify("Flick Shot", "Curve bend is unavailable, so the shot will only fake and aim.", "Warning", 6)
             end
         else
             IS_UninstallFlickHook()
-            if IS_Config.KeeperClearAssist then
+            if not IS_Config.CurveAssist then
+                IS_UninstallCurveHook()
+            else
                 if not IS_InstallFlickAimHook() then
                     IS_Notify("Aim assist", "The required aim hook is unavailable in this game build.", "Warning", 6)
                 end
             end
         end
+    end,
+})
+IS_Tabs.Striker:AddKeybind({
+    Title = "Flick Shot Toggle",
+    Description = "Key to toggle Flick Shot",
+    Flag = "IS_FlickShotKey",
+    Default = Enum.KeyCode.X,
+    Callback = function()
+        IS_FlickToggle:Set(not IS_FlickToggle.Value)
     end,
 })
 IS_Tabs.Striker:AddDropdown({
@@ -5197,38 +4576,23 @@ IS_Tabs.Striker:AddToggle({
         IS_Config.FlickRandomSide = state == true
     end,
 })
-IS_Tabs.Striker:AddSlider({
-    Title = "Flick side streak limit",
-    Description = "Maximum consecutive flicks allowed to use the same fake side",
-    Min = 1, Max = 10, Default = IS_Config.FlickMaxStreak, Step = 1,
-    Flag = "IS_FlickMaxStreak",
-    Callback = function(value)
-        if IS_Finite(value) then IS_Config.FlickMaxStreak = IS_StreakLimit(value) end
-    end,
-})
 
 IS_Tabs.Keeper:AddSection({ Title = "auto gk" })
-IS_Tabs.Keeper:AddToggle({
+local IS_AutoGKToggle = IS_Tabs.Keeper:AddToggle({
     Title = "Auto GK",
     Description = "Plays goalkeeper for you: rushes the carrier, covers the angle, jumps and dives for shots",
     Flag = "IS_AutoGK",
     Default = false,
     Callback = GKSetEnabled,
 })
-IS_Tabs.Keeper:AddToggle({
-    Title = "Silent GK Mode",
-    Description = "Sends keeper dives without local presentation; dive assistance remains active",
-    Flag = "IS_GKSilentPresentation",
-    Default = GKCfg.silentPresentation,
-    Callback = function(state) GKCfg.silentPresentation = state == true end,
-})
-IS_Tabs.Keeper:AddSection({ Title = "passing" })
-IS_Tabs.Keeper:AddToggle({
-    Title = "Keeper Clear Assist",
-    Description = "Aims forced keeper clears at the most open teammate, leading farther passes more",
-    Flag = "IS_KeeperClearAssist",
-    Default = IS_Config.KeeperClearAssist,
-    Callback = GK.SetClearAssist,
+IS_Tabs.Keeper:AddKeybind({
+    Title = "Auto GK Toggle",
+    Description = "Key to toggle Auto GK",
+    Flag = "IS_AutoGKKey",
+    Default = Enum.KeyCode.G,
+    Callback = function()
+        IS_AutoGKToggle:Set(not IS_AutoGKToggle.Value)
+    end,
 })
 IS_Tabs.Keeper:AddToggle({
     Title = "Rush Carrier",
