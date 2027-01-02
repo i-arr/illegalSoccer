@@ -307,6 +307,52 @@ test("module validator reports an invalid export table", function()
     assert(string.find(reason, "Invalid module table", 1, true), "validation omitted the module failure")
 end)
 
+test("module validator accepts zero dive distance and reports exact bad field", function()
+    local baseDiveConstants = {
+        Distance = 0,
+        InitialVerticalVelocity = 0,
+        GravityStudsPerSecondSquared = 0,
+        HitboxCurveSeconds = 0.55,
+        MaximumSaveHeight = 0,
+        RepeatDelaySeconds = 0,
+        DurationSeconds = 0.6,
+    }
+    local function environment(constants)
+        return {
+            GKM = {
+                Ragdoll = { IsLocallyRagdolled = function() return false end },
+                Dive = { Constants = constants },
+                Physics = { BallRadius = 0.4 },
+                Prediction = { Constants = { GoalCrossingMaximumPredictionSeconds = 2.5 } },
+                Contacts = { Constants = { ContactPadding = 1.25 } },
+                Hitboxes = {
+                    AirReceive = { Size = { X = 4, Y = 4, Z = 4 }, CFrameOffset = { _CFrame = true } },
+                    Receive = { Size = { X = 4, Y = 4, Z = 4 }, CFrameOffset = { _CFrame = true } },
+                },
+            },
+            GKModulePaths = { Dive = "Modules.Actions.GoalkeeperDive" },
+            GKRequiredFunctions = {},
+            GKNum = function(value) return type(value) == "number" and value == value and math.abs(value) < math.huge end,
+            GKVec = function(value) return type(value) == "table" end,
+            typeof = function(value)
+                if type(value) == "table" and value._CFrame then return "CFrame" end
+                if type(value) == "table" and value.X and value.Y and value.Z then return "Vector3" end
+                return typeof(value)
+            end,
+        }
+    end
+    local validate = compileFunction(VALIDATE_SOURCE, "GKValidateModules", environment(baseDiveConstants))
+    local valid, reason = validate()
+    assert(valid and reason == nil, "zero dive distance was rejected: " .. tostring(reason))
+
+    local badConstants = table.clone(baseDiveConstants)
+    badConstants.RepeatDelaySeconds = -0.1
+    local invalidValidate = compileFunction(VALIDATE_SOURCE, "GKValidateModules", environment(badConstants))
+    local invalid, invalidReason = invalidValidate()
+    assert(not invalid and string.find(invalidReason, "Constants.RepeatDelaySeconds", 1, true),
+        "validator omitted the exact invalid Constants field")
+end)
+
 print("GK mock regressions passed")
 """
 

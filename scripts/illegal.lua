@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.23"
+local IS_Version = "1.9.24"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -2330,11 +2330,24 @@ local function GKValidateModules()
             return false, "Incompatible module " .. GKModulePaths.Dive .. ": invalid Constants." .. name
         end
     end
-    if GKM.Dive.Constants.Distance <= 0 or GKM.Dive.Constants.HitboxCurveSeconds <= 0
-        or GKM.Dive.Constants.MaximumSaveHeight < 0 or GKM.Dive.Constants.RepeatDelaySeconds < 0
-        or GKM.Dive.Constants.DurationSeconds <= 0
-        or GKM.Dive.Constants.GravityStudsPerSecondSquared < 0 then
-        return false, "Incompatible module " .. GKModulePaths.Dive .. ": invalid Constants values"
+    local diveLimits = {
+        { "Distance", GKM.Dive.Constants.Distance, ">=0" },
+        { "InitialVerticalVelocity", GKM.Dive.Constants.InitialVerticalVelocity, "finite" },
+        { "GravityStudsPerSecondSquared", GKM.Dive.Constants.GravityStudsPerSecondSquared, ">=0" },
+        { "HitboxCurveSeconds", GKM.Dive.Constants.HitboxCurveSeconds, ">0" },
+        { "MaximumSaveHeight", GKM.Dive.Constants.MaximumSaveHeight, ">=0" },
+        { "RepeatDelaySeconds", GKM.Dive.Constants.RepeatDelaySeconds, ">=0" },
+        { "DurationSeconds", GKM.Dive.Constants.DurationSeconds, ">0" },
+    }
+    for _, limit in ipairs(diveLimits) do
+        local name, value, constraint = limit[1], limit[2], limit[3]
+        local validValue = constraint == ">=0" and value >= 0
+            or constraint == ">0" and value > 0
+            or constraint == "finite" and true
+        if not validValue then
+            return false, "Incompatible module " .. GKModulePaths.Dive
+                .. ": invalid Constants." .. name .. " (" .. constraint .. ")"
+        end
     end
     if not GKNum(GKM.Physics.BallRadius) or GKM.Physics.BallRadius <= 0 then
         return false, "Incompatible module " .. GKModulePaths.Physics .. ": invalid BallRadius"

@@ -2,7 +2,7 @@
 
 **Project:** Illegal Soccer / Streak
 
-**Source release:** 1.9.23
+**Source release:** 1.9.24
 
 **Implementation scope:** [`scripts/illegal.lua`](./scripts/illegal.lua), [`scripts.json`](./scripts.json), [`test_shot_kick.py`](./test_shot_kick.py), and existing GK/loader suites.
 
