@@ -1,5 +1,100 @@
-local IS_Eazy = loadstring(game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"))()
-local IS_Version = "1.9.1"
+local IS_Env = _G
+pcall(function()
+    if type(getgenv) == "function" then
+        local g = getgenv()
+        if type(g) == "table" then IS_Env = g end
+    end
+end)
+
+local IS_StartupWarning
+local IS_Eazy
+do
+    local function startupWarning(message)
+        local text = "Illegal Soccer startup failed: " .. tostring(message)
+        if type(warn) == "function" then
+            pcall(warn, text)
+        elseif type(print) == "function" then
+            pcall(print, text)
+        end
+    end
+
+    IS_StartupWarning = startupWarning
+
+    local function httpGet(url)
+        local errors = {}
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok and type(body) == "string" and body ~= "" then return body end
+        errors[#errors + 1] = "game:HttpGet: " .. tostring(body)
+
+        local requests = {}
+        local function addRequest(fn)
+            if type(fn) == "function" then
+                for _, existing in ipairs(requests) do
+                    if existing == fn then return end
+                end
+                requests[#requests + 1] = fn
+            end
+        end
+        addRequest(request)
+        addRequest(http_request)
+        addRequest(IS_Env.request)
+        addRequest(IS_Env.http_request)
+        if type(syn) == "table" then addRequest(syn.request) end
+
+        for _, requestFn in ipairs(requests) do
+            local requestOk, response = pcall(requestFn, { Url = url, Method = "GET" })
+            if requestOk then
+                if type(response) == "string" and response ~= "" then return response end
+                if type(response) == "table" then
+                    local status = tonumber(response.StatusCode or response.Status)
+                    local responseBody = response.Body
+                    if type(responseBody) == "string" and responseBody ~= ""
+                        and response.Success ~= false and (not status or (status >= 200 and status < 300)) then
+                        return responseBody
+                    end
+                    errors[#errors + 1] = "request API returned status " .. tostring(status or response.Success)
+                end
+            else
+                errors[#errors + 1] = "request API: " .. tostring(response)
+            end
+        end
+        error(table.concat(errors, "; "))
+    end
+
+    local function loadEazy()
+        local url = "https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"
+        local okSource, source = pcall(httpGet, url)
+        if not okSource then
+            IS_StartupWarning("could not download the UI library: " .. tostring(source))
+            return nil
+        end
+        if type(loadstring) ~= "function" then
+            IS_StartupWarning("this executor does not provide loadstring")
+            return nil
+        end
+        local okCompile, chunk, compileError = pcall(loadstring, source)
+        if not okCompile or type(chunk) ~= "function" then
+            IS_StartupWarning("could not compile the UI library: " .. tostring(compileError or chunk))
+            return nil
+        end
+        local okLibrary, library = pcall(chunk)
+        if not okLibrary then
+            IS_StartupWarning("the UI library failed during startup: " .. tostring(library))
+            return nil
+        end
+        if type(library) ~= "table" or type(library.CreateWindow) ~= "function"
+            or type(library.Notify) ~= "function" then
+            IS_StartupWarning("the downloaded UI library has an unexpected format")
+            return nil
+        end
+        return library
+    end
+
+    IS_Eazy = loadEazy()
+end
+
+if not IS_Eazy then return end
+local IS_Version = "1.9.2"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -14,15 +109,12 @@ local IS_HttpService = game:GetService("HttpService")
 
 if not game:IsLoaded() then game.Loaded:Wait() end
 
-local IS_Env = _G
-pcall(function()
-    if type(getgenv) == "function" then
-        local g = getgenv()
-        if type(g) == "table" then IS_Env = g end
+if type(IS_Env.IS_HubCleanup) == "function" then
+    local okCleanup, cleanupError = pcall(IS_Env.IS_HubCleanup)
+    if not okCleanup then
+        IS_StartupWarning("previous-instance cleanup failed: " .. tostring(cleanupError))
     end
-end)
-
-if type(IS_Env.IS_HubCleanup) == "function" then pcall(IS_Env.IS_HubCleanup) end
+end
 
 local IS_Shared = IS_Env.IS_HubShared
 if type(IS_Shared) ~= "table" then
@@ -156,9 +248,10 @@ end
 
 local function IS_Notify(title, content, style, duration)
     task.defer(function()
-        pcall(function()
+        local ok, err = pcall(function()
             IS_Eazy:Notify({ Title = title, Content = content, Style = style or "Info", Duration = duration or 4 })
         end)
+        if not ok then IS_StartupWarning("UI notification failed: " .. tostring(err)) end
     end)
 end
 
@@ -5443,21 +5536,28 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     pcall(GKTick, dt)
 end))
 
-IS_Window = IS_Eazy:CreateWindow({
-    Name = "Illegal Soccer",
-    LogoUrl = "https://i.pinimg.com/736x/6e/34/3c/6e343c7810aaccf8d7e71b7a23b76b3b.jpg",
-    Size = UDim2.fromOffset(580, 460),
-    DisableMinimizeKey = true,
-    ConfigId = "IS_Hub_v3",
-    AutoLoad = true,
-    NotifyPosition = "BottomRight",
-    LoadingTitle = "Illegal Soccer",
-    LoadingSubtitle = "Starting Illegal Soccer...",
-    LoadingDuration = 0.35,
-})
+local windowResult = table.pack(pcall(function()
+    return IS_Eazy:CreateWindow({
+        Name = "Illegal Soccer",
+        LogoUrl = "https://i.pinimg.com/736x/6e/34/3c/6e343c7810aaccf8d7e71b7a23b76b3b.jpg",
+        Size = UDim2.fromOffset(580, 460),
+        DisableMinimizeKey = true,
+        ConfigId = "IS_Hub_v3",
+        AutoLoad = true,
+        NotifyPosition = "BottomRight",
+        LoadingTitle = "Illegal Soccer",
+        LoadingSubtitle = "Starting Illegal Soccer...",
+        LoadingDuration = 0.35,
+    })
+end))
+if not windowResult[1] then
+    IS_StartupWarning("could not create the UI window: " .. tostring(windowResult[2]))
+    return
+end
+IS_Window = windowResult[2]
 
 if type(IS_Window) ~= "table" or type(IS_Window.AddTab) ~= "function" then
-    warn("Illegal Soccer: the UI library returned an invalid window.")
+    IS_StartupWarning("the UI library returned an invalid window: " .. tostring(windowResult[3]))
     return
 end
 
@@ -5485,6 +5585,10 @@ IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
     Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+})
+IS_Tabs.Main:AddParagraph({
+    Title = "Startup diagnostics",
+    Content = "If the panel does not appear, check the executor console for an Illegal Soccer startup failed message. The loader tries game:HttpGet and common request APIs and reports download, compile, library, or window errors.",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })

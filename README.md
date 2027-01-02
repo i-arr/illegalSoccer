@@ -9,3 +9,5 @@ The Striker tab includes **One-tap goal kick** for full-charge, keeper-aware aim
 Movement options, including Infinite Stamina and Auto Dribble, are grouped in the Movement tab. Infinite Stamina applies when enabled and refreshes on character respawn rather than polling every second. Curve and Flick Shot each have their own configurable same-side streak limit. Power boosts and unsavable-shot controls are not exposed because no supported game API for them was verified.
 
 Auto GK derives goal depth from the goal part's horizontal dimensions, uses the ball or defended side to orient the goal for match and practice positions, and briefly factors measured horizontal momentum into its prediction after a dive.
+
+If the UI does not appear, check the executor console for an `Illegal Soccer startup failed` message. The loader tries `game:HttpGet` and common executor request APIs, and reports download, compilation, or window-creation failures.
