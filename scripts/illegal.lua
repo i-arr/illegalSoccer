@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.4"
+local IS_Version = "1.9.5"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -253,6 +253,43 @@ local function IS_Notify(title, content, style, duration)
         end)
         if not ok then IS_StartupWarning("UI notification failed: " .. tostring(err)) end
     end)
+end
+
+IS_Window = IS_Eazy:CreateWindow({
+    Name = "Illegal Soccer",
+    LogoUrl = "https://i.pinimg.com/736x/6e/34/3c/6e343c7810aaccf8d7e71b7a23b76b3b.jpg",
+    Size = UDim2.fromOffset(580, 460),
+    DisableMinimizeKey = true,
+    ConfigId = "IS_Hub_v3",
+    AutoLoad = true,
+    NotifyPosition = "BottomRight",
+    LoadingTitle = "Illegal Soccer",
+    LoadingSubtitle = "Starting Illegal Soccer...",
+    LoadingDuration = 0.35,
+})
+if type(IS_Window) ~= "table" or type(IS_Window.AddTab) ~= "function" then
+    IS_StartupWarning("the UI library returned an invalid window")
+    return
+end
+
+IS_Shared.StartupTab = IS_Window:AddTab({ Title = "Main", Icon = "house" })
+IS_Shared.StartupStatus = IS_Shared.StartupTab:AddParagraph({
+    Title = "Startup status",
+    Content = "Initializing features. If this message remains, check the executor console for startup errors.",
+})
+IS_Env.IS_HubCleanup = function()
+    if not IS_Running then return end
+    IS_Running = false
+    IS_Shared.StartupStatus = nil
+    IS_Shared.StartupTab = nil
+    for _, connection in ipairs(IS_Connections) do
+        pcall(function() connection:Disconnect() end)
+    end
+    IS_Connections = {}
+    IS_Shared.Bindings = {}
+    for _, restore in ipairs(IS_Shared.Restores) do pcall(restore) end
+    IS_Shared.Restores = {}
+    pcall(function() IS_Window:Destroy() end)
 end
 
 local function IS_Finite(n)
@@ -5536,26 +5573,8 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     pcall(GKTick, dt)
 end))
 
-IS_Window = IS_Eazy:CreateWindow({
-    Name = "Illegal Soccer",
-    LogoUrl = "https://i.pinimg.com/736x/6e/34/3c/6e343c7810aaccf8d7e71b7a23b76b3b.jpg",
-    Size = UDim2.fromOffset(580, 460),
-    DisableMinimizeKey = true,
-    ConfigId = "IS_Hub_v3",
-    AutoLoad = true,
-    NotifyPosition = "BottomRight",
-    LoadingTitle = "Illegal Soccer",
-    LoadingSubtitle = "Starting Illegal Soccer...",
-    LoadingDuration = 0.35,
-})
-
-if type(IS_Window) ~= "table" or type(IS_Window.AddTab) ~= "function" then
-    IS_StartupWarning("the UI library returned an invalid window")
-    return
-end
-
 local IS_Tabs = {
-    Main = IS_Window:AddTab({ Title = "Main", Icon = "house" }),
+    Main = IS_Shared.StartupTab,
     Striker = IS_Window:AddTab({ Title = "Striker", Icon = "target" }),
     Movement = IS_Window:AddTab({ Title = "Movement", Icon = "move" }),
     Keeper = IS_Window:AddTab({ Title = "Goalkeeper", Icon = "shield" }),
@@ -5577,7 +5596,7 @@ IS_Tabs.Main:AddParagraph({
 IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.4:\n- Restored executor HTTP request fallbacks for UI downloads while keeping direct window startup for compatibility\n\nPrevious fixes v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.5:\n- Shows the main window and a startup status before feature initialization; provides cleanup if startup is interrupted\n\nPrevious fixes v1.9.4:\n- Restored executor HTTP request fallbacks for UI downloads while keeping direct window startup for compatibility\n\nPrevious fixes v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
 })
 IS_Tabs.Main:AddParagraph({
     Title = "Startup diagnostics",
@@ -5967,6 +5986,12 @@ IS_Tabs.Credits:AddParagraph({
     Title = "Development",
     Content = "Developer: i-arr\nGitHub: github.com/i-arr\n\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. " by i-arr",
 })
+
+if type(IS_Shared.StartupStatus) == "table" then
+    IS_Shared.StartupStatus:Set("Script v" .. IS_Version .. " initialized. Game modules may still be loading.")
+    IS_Shared.StartupStatus = nil
+end
+IS_Shared.StartupTab = nil
 
 IS_Env.IS_HubCleanup = IS_Unload
 IS_Env.IS_Unload = IS_Unload

@@ -13,3 +13,5 @@ Movement options, including Infinite Stamina and Auto Dribble, are grouped in th
 Auto GK derives goal depth from the goal part's horizontal dimensions, uses the ball or defended side to orient the goal for match and practice positions, and briefly factors measured horizontal momentum into its prediction after a dive.
 
 The script fetches its UI library with `game:HttpGet`, then tries common executor request APIs if that fails. `CreateWindow` remains a direct call because wrapping this yielding UI startup call in `pcall` can prevent startup in some executors.
+
+The main window opens before feature initialization and shows a startup status. If it stays on the startup message, check the executor console; that indicates initialization stopped before the features finished loading.
