@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.25"
+local IS_Version = "1.9.26"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")

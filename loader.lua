@@ -2,7 +2,11 @@
 local URL = "https://i-arr.github.io/illegalSoccer/scripts.json"
 local ID = game.PlaceId
 local UNIVERSE_ID = game.GameId
-local RequestURL = URL .. "?t=" .. tostring(tick())
+local function CacheBust(url)
+    local separator = url:find("?", 1, true) and "&" or "?"
+    return url .. separator .. "t=" .. tostring(tick())
+end
+local RequestURL = CacheBust(URL)
 
 local RawHttpGet = game.HttpGet
 
@@ -44,7 +48,14 @@ local function Fetch(url)
     if type(env.http) == "table" then addRequest(env.http.request) end
 
     for _, requestFn in ipairs(requests) do
-        local requestOk, response = pcall(requestFn, { Url = url, Method = "GET" })
+        local requestOk, response = pcall(requestFn, {
+            Url = url,
+            Method = "GET",
+            Headers = {
+                ["Cache-Control"] = "no-cache",
+                ["Pragma"] = "no-cache",
+            },
+        })
         if requestOk then
             if type(response) == "string" and #response > 0 then return response end
             if type(response) == "table" then
@@ -123,7 +134,7 @@ end
 
 if match then
     local url = match.loadstring:match("https?://[^'\"]+")
-    local code, scriptError = Fetch(url .. "?t=" .. tostring(tick()))
+    local code, scriptError = Fetch(CacheBust(url))
     
     if code and #code > 0 then
         if type(loadstring) ~= "function" then
