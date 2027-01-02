@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.9"
+local IS_Version = "1.9.10"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -377,6 +377,7 @@ local IS_ModuleLoadState = {
     NotifyOnComplete = false,
     OnComplete = nil,
 }
+IS_Shared.ModulesReady = false
 for _ in pairs(IS_ModulePaths) do
     IS_ModuleLoadState.Total = IS_ModuleLoadState.Total + 1
 end
@@ -1926,6 +1927,7 @@ local GK_DirectionToken = {
 
 local GKCfg = {
     highJumps = true, jumpDive = true, diveFilter = "auto", backRecovery = true,
+    silentPresentation = false,
     diveWindow = 1.10, sampleStep = 0.01, goalBuffer = 0.045,
     planRate = 12, urgentRate = 30, urgentWindow = 0.55,
     positionAssist = true, preShotCover = true, manualFirst = true, homeDepth = 8,
@@ -3247,7 +3249,9 @@ local function GKRequestDive(f, plan, force)
         local sent = GKM.Protocol.Send(command)
         assert(GKNum(sent) and command.ActionId == sent, "Sender returned unexpected id")
         GKS.pending = { id = sent, ballId = fresh.ballId }
-        pcall(GKM.Presentation.Play, fresh.character, commit.token, fresh.at)
+        if not GKCfg.silentPresentation then
+            pcall(GKM.Presentation.Play, fresh.character, commit.token, fresh.at)
+        end
     end)
 
     if not ok then
@@ -4248,6 +4252,7 @@ end
 IS_Shared.Unload = function()
     if not IS_Running then return end
     IS_Running = false
+    IS_Shared.ModulesReady = false
     IS_Config.AutoDribble = false
     IS_Config.CurveAssist = false
     IS_Config.FlickShot = false
@@ -4277,6 +4282,7 @@ end
 IS_Shared.OnModulesLoaded = function()
     if not IS_Running then return end
     IS_Shared.Modules = IS_M
+    IS_Shared.ModulesReady = true
     IS_Shared.CurveResolve = IS_ResolveCurve
     IS_LoadSlide()
     local curveHooked = true
@@ -4361,33 +4367,19 @@ local IS_Tabs = {
     Main = IS_Shared.StartupTab,
     Striker = IS_Window:AddTab({ Title = "Striker", Icon = "target" }),
     Keeper = IS_Window:AddTab({ Title = "Goalkeeper", Icon = "shield" }),
+    Visuals = IS_Window:AddTab({ Title = "Visuals", Icon = "eye" }),
     Server = IS_Window:AddTab({ Title = "Server", Icon = "globe" }),
     Settings = IS_Window:AddTab({ Title = "Settings", Icon = "settings" }),
-    Credits = IS_Window:AddTab({ Title = "Credits", Icon = "info" }),
 }
 
-IS_Tabs.Main:AddSection({ Title = "about" })
+IS_Tabs.Main:AddSection({ Title = "credits" })
 IS_Tabs.Main:AddParagraph({
-    Title = "Objective",
-    Content = "Curve Assist, dribble, goalkeeper and stamina features for Illegal Soccer, focused on quality of life without breaking the game experience.",
-})
-IS_Tabs.Main:AddParagraph({
-    Title = "Local & Security",
-    Content = "This script is 100% Open Source and runs locally on your executor. The code is open to ensure total transparency, security, and community trust.",
+    Title = "Development",
+    Content = "Developer: i-arr\nGitHub: github.com/i-arr\n\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. " by i-arr",
 })
 
-IS_Tabs.Main:AddSection({ Title = "information" })
-IS_Tabs.Main:AddParagraph({
-    Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.9:\n- Matches Akira's gameplay feature set and restores Curve Assist controls\n- Removes Auto Intercept, Hazard ESP, Keeper Clear Assist, Silent GK Mode, and extra shot/streak settings\n\nPrevious fixes v1.9.8:\n- Removed unsupported One-tap Kick and Perfect Charge\n\nPrevious fixes v1.9.7:\n- Tries direct protected module require before the asynchronous fallback and reports the exact missing module paths\n\nPrevious fixes v1.9.5:\n- Shows the main window and a startup status before feature initialization; provides cleanup if startup is interrupted\n\nPrevious fixes v1.9.4:\n- Restored executor HTTP request fallbacks for UI downloads while keeping direct window startup for compatibility\n\nPrevious fixes v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
-})
-IS_Tabs.Main:AddParagraph({
-    Title = "Startup diagnostics",
-    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. Module loading tries direct require first, then an asynchronous fallback; missing module paths are printed to the executor console.",
-})
-
-IS_Tabs.Main:AddSection({ Title = "goal esp" })
-IS_Tabs.Main:AddToggle({
+IS_Tabs.Visuals:AddSection({ Title = "goal esp" })
+IS_Tabs.Visuals:AddToggle({
     Title = "Goal ESP",
     Description = "Highlights the attacking goal the script detects. (thanks modded4mz)",
     Flag = "IS_GoalESP",
@@ -4448,6 +4440,7 @@ IS_Tabs.Striker:AddToggle({
         IS_Roll.solverFallbackSign = nil
         IS_Roll.solverGoal = nil
         if IS_Config.CurveAssist then
+            if not IS_Shared.ModulesReady then return true end
             if not IS_InstallCurveHook() then
                 IS_Config.CurveAssist = false
                 IS_Notify("Curved shots", "Not available in this game build.", "Error", 6)
@@ -4526,6 +4519,7 @@ local IS_FlickToggle = IS_Tabs.Striker:AddToggle({
     Callback = function(state)
         IS_Config.FlickShot = state == true
         if IS_Config.FlickShot then
+            if not IS_Shared.ModulesReady then return true end
             local hooked = IS_InstallFlickHook()
             local curved = IS_InstallCurveHook()
             if not hooked then
@@ -4593,6 +4587,13 @@ IS_Tabs.Keeper:AddKeybind({
     Callback = function()
         IS_AutoGKToggle:Set(not IS_AutoGKToggle.Value)
     end,
+})
+IS_Tabs.Keeper:AddToggle({
+    Title = "Silent GK Mode",
+    Description = "Hides the local dive animation while Auto GK still predicts and sends saves",
+    Flag = "IS_GKSilentPresentation",
+    Default = GKCfg.silentPresentation,
+    Callback = function(state) GKCfg.silentPresentation = state == true end,
 })
 IS_Tabs.Keeper:AddToggle({
     Title = "Rush Carrier",
@@ -4674,14 +4675,8 @@ IS_Tabs.Settings:AddButton({
 })
 IS_Window:BuildConfigSection(IS_Tabs.Settings)
 
-IS_Tabs.Credits:AddSection({ Title = "credits" })
-IS_Tabs.Credits:AddParagraph({
-    Title = "Development",
-    Content = "Developer: i-arr\nGitHub: github.com/i-arr\n\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. " by i-arr",
-})
-
 if type(IS_Shared.StartupStatus) == "table" then
-    IS_Shared.StartupStatus:Set("Script v" .. IS_Version .. " initialized. Game modules may still be loading.")
+    IS_Shared.StartupStatus:Set("")
     IS_Shared.StartupStatus = nil
 end
 IS_Shared.StartupTab = nil

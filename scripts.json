@@ -9,7 +9,7 @@
         "126987974021910",
         "102433846300648"
       ],
-      "version": "1.9.9",
+      "version": "1.9.10",
       "working": true,
       "lastUpdated": "2027-01-02",
       "available": true,
@@ -33,6 +33,7 @@
         "Goal ESP",
         "Auto Dribble (Instant dodge)",
         "Auto GK (Smooth positioning and dives)",
+        "Silent GK Mode (suppresses local dive presentation)",
         "Keeper Barricade Detection, Detour & Unstick",
         "Emergency Dive (Point-blank shots)",
         "Redirect & Deflection Prediction",
@@ -43,30 +44,6 @@
         "On-screen feature toggles",
         "Anti-AFK",
         "Server Hop & Rejoin"
-      ],
-      "changelog": [
-        "v1.9.9: Aligns gameplay features with Akira's current Illegal Soccer script: restores Curve Assist and its controls, adds Z/X/G toggle keybinds, and removes Auto Intercept, Hazard ESP, Keeper Clear Assist, Silent GK Mode, and extra shot/streak settings.",
-        "v1.9.8: Removes Curve Assist, One-tap Kick, and Perfect Charge; keeps keeper-aware shot placement and post clearance for Auto Intercept and keeper clears.",
-        "v1.9.7: Tries direct protected module require before the asynchronous fallback and reports the exact missing module paths for current game builds.",
-        "v1.9.6: Stores late lifecycle and server callbacks on shared state instead of top-level locals to avoid executor local-register limit errors.",
-        "v1.9.5: Opens the main window and startup status before feature initialization so early runtime failures do not appear as no response; adds cleanup for interrupted startup.",
-        "v1.9.4: Restored executor request API fallbacks for downloading the UI library and report download failures; kept CreateWindow as a direct call for Delta compatibility.",
-        "v1.9.3: Restored direct game:HttpGet and CreateWindow startup calls for executor compatibility; the Eazy UI library URL is not a standalone script entrypoint.",
-        "v1.9.2: Added executor HTTP request fallbacks and explicit startup diagnostics for UI download, compilation, library validation, window creation, and notification failures.",
-        "v1.9.1: Uses measured horizontal root speed briefly after a dive so Auto GK can account for residual momentum, and derives the defended goal's depth axis from its horizontal dimensions with ball/defended-side orientation fallback.",
-        "v1.9.0: Updated the UI icon and added charge-only Perfect Charge, keeper-aware or fixed-side placement for one-tap goal kicks, configurable post clearance for one-tap and curved shots, and Auto curve-side selection. Does not add unsupported power boosts or unsavable-shot controls.",
-        "v1.8.0: Replaced Infinite Stamina's recurring one-second refresh loop with an initial apply and respawn-only refresh, organized stamina and auto-dribble in a Movement tab, and added separate configurable streak limits for Curve and Flick Shot.",
-        "v1.7.1: Fixed Auto GK freezing during valid opponent redirect holds by accepting verified carrier movement away from goal and maintaining near-post coverage beyond the normal cover margin. Released-ball prediction and imminent goal-line dives remain unchanged.",
-        "v1.7.0: Auto Intercept predicts incoming-ball contact and jump timing, shoots toward a keeper-aware goal opening near goal, kick-passes to a safe teammate farther away, and uses a deterministic goal-shot fallback when no safe receiver is available. Optional loose-ball recovery moves toward predicted landing or rolling-ball intercept points after misses or rebounds, with manual movement taking priority. Auto GK pauses dives when ball possession cannot be verified.",
-        "v1.6.1: Kept Auto GK positioning during valid opponent redirect holds near goalposts while preserving imminent goal-line dives after the ball is released.",
-        "v1.6.0: Added keeper-aware curved-shot aiming toward safe goal openings and consistent toggle state when a feature cannot be enabled. Removed keyboard shortcuts in favor of on-screen controls and removed the Arabic locale for compatibility.",
-        "v1.5.0: Rejected fake goalkeeper threats above or beside the goal, preserved dive assist in Silent GK mode, added distance-scaled keeper clear passes to teammates, and added placed barricades and map hazards to Hazard ESP.",
-        "v1.3.1: Faster Eazy UI startup, consistent Illegal Soccer loading title and subtitle, and removed Hub branding from the panel.",
-        "v1.3.0: Fixed Anti-Redirect, Far-Away Shot Overshoot and Walk-In Positioning. Stopped Auto GK diving on teammate backpasses. Fixed near-range up/down shot detection and vertical dive assist. Added anti-flying jump protection for jetpack, shotgun, bazooka, grapple and sledgehammer. Synced the shot solver with live movement and side-spin velocity. Fixed partial-charge and airborne downward-shot aim, and updated shot velocity arguments for the current game.",
-        "v1.2.1: Added Flick Shot: fakes one side while charging and snaps the shot to the opposite corner, with fake side and random fake side options. Added Goal ESP. Added Curved Only Near Goal option. Added keybinds for Auto Dribble (Z), Flick Shot (X) and Auto GK (G).",
-        "v1.2.0: Added barricade detection, detour and unstick for the keeper, emergency dive for point-blank shots, own ball-crossing prediction for redirects, keeper UI (rush carrier, rush range, auto position), manual curve priority (fixed not curving manually), infinite stamina fallback, cleanup of old connections on reload. Fixed keeper moving in stutters, robotic stop/start movement, manual curve being overridden, keeper getting stuck on barricades, keeper not diving close to goal and missed close redirects. Improved keeper depth tracking and movement response.",
-        "v1.1.1: Added Auto GK",
-        "v1.0.0: Initial release, Infinite Stamina via native game module, Instant Auto Dribble, Curved Shots aiming for the corners."
       ]
     }
   ],
