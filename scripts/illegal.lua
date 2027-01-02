@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.15"
+local IS_Version = "1.9.16"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -370,6 +370,7 @@ local IS_ModulePaths = {
 
 local IS_ModuleLoadState = {
     Total = 0,
+    Loaded = 0,
     Ready = false,
     Missing = {},
 }
@@ -381,6 +382,9 @@ for moduleName, modulePath in pairs(IS_ModulePaths) do
     local ok, module = pcall(IS_LoadModule, modulePath)
     if ok and type(module) == "table" then
         IS_M[moduleName] = module
+        IS_ModuleLoadState.Loaded = IS_ModuleLoadState.Loaded + 1
+        local loadedModule = moduleName .. " (" .. modulePath .. ")"
+        print("Illegal Soccer: loaded game module " .. loadedModule)
     else
         local reason = ok and "module was not found or did not return a table" or tostring(module)
         local failure = moduleName .. " (" .. modulePath .. "): " .. reason
@@ -389,6 +393,13 @@ for moduleName, modulePath in pairs(IS_ModulePaths) do
     end
 end
 IS_ModuleLoadState.Ready = true
+print(
+    "Illegal Soccer: loaded "
+        .. tostring(IS_ModuleLoadState.Loaded)
+        .. "/"
+        .. tostring(IS_ModuleLoadState.Total)
+        .. " game modules"
+)
 
 local IS_Slide = {
     delay = 0, active = 0, total = 0,
@@ -4337,7 +4348,13 @@ IS_Shared.OnModulesLoaded = function()
     GKConnectObservers()
 
     if type(IS_Shared.StartupStatus) == "table" then
-        local status = "Ready (v" .. IS_Version .. ")."
+        local status = "Ready (v"
+            .. IS_Version
+            .. "). Game modules loaded: "
+            .. tostring(IS_ModuleLoadState.Loaded)
+            .. "/"
+            .. tostring(IS_ModuleLoadState.Total)
+            .. "."
         if #IS_ModuleLoadState.Missing > 0 then
             status = status .. " " .. tostring(#IS_ModuleLoadState.Missing) .. " modules missing; see console."
         end
@@ -4452,15 +4469,6 @@ local IS_DribbleToggle = IS_Tabs.Striker:AddToggle({
     end,
 })
 IS_Shared.AutoDribbleToggle = IS_DribbleToggle
-IS_Tabs.Striker:AddKeybind({
-    Title = "Auto Dribble Toggle",
-    Description = "Key to toggle Auto Dribble",
-    Flag = "IS_AutoDribbleKey",
-    Default = Enum.KeyCode.Z,
-    Callback = function()
-        IS_DribbleToggle:Set(not IS_DribbleToggle.Value)
-    end,
-})
 IS_Tabs.Striker:AddParagraph({
     Title = "Dribble cooldown",
     Content = "The game blocks Dribble for a few seconds after each use, so back to back threats can still land.",
@@ -4551,7 +4559,7 @@ IS_Tabs.Striker:AddSlider({
     end,
 })
 IS_Tabs.Striker:AddSection({ Title = "flick shot" })
-local IS_FlickToggle = IS_Tabs.Striker:AddToggle({
+IS_Tabs.Striker:AddToggle({
     Title = "Flick Shot",
     Description = "Fakes one corner while charging, then snaps the shot aim to the other corner",
     Flag = "IS_FlickShot",
@@ -4582,15 +4590,6 @@ local IS_FlickToggle = IS_Tabs.Striker:AddToggle({
         end
     end,
 })
-IS_Tabs.Striker:AddKeybind({
-    Title = "Flick Shot Toggle",
-    Description = "Key to toggle Flick Shot",
-    Flag = "IS_FlickShotKey",
-    Default = Enum.KeyCode.X,
-    Callback = function()
-        IS_FlickToggle:Set(not IS_FlickToggle.Value)
-    end,
-})
 IS_Tabs.Striker:AddDropdown({
     Title = "Fake side",
     Description = "Corner the body aims at while charging; the kick snaps to the opposite corner",
@@ -4612,21 +4611,12 @@ IS_Tabs.Striker:AddToggle({
 })
 
 IS_Tabs.Keeper:AddSection({ Title = "auto gk" })
-local IS_AutoGKToggle = IS_Tabs.Keeper:AddToggle({
+IS_Tabs.Keeper:AddToggle({
     Title = "Auto GK",
     Description = "Plays goalkeeper for you: rushes the carrier, covers the angle, jumps and dives for shots",
     Flag = "IS_AutoGK",
     Default = false,
     Callback = GKSetEnabled,
-})
-IS_Tabs.Keeper:AddKeybind({
-    Title = "Auto GK Toggle",
-    Description = "Key to toggle Auto GK",
-    Flag = "IS_AutoGKKey",
-    Default = Enum.KeyCode.G,
-    Callback = function()
-        IS_AutoGKToggle:Set(not IS_AutoGKToggle.Value)
-    end,
 })
 IS_Tabs.Keeper:AddToggle({
     Title = "Silent GK Mode",
@@ -4726,12 +4716,20 @@ end)
 if IS_ModuleLoadState.Ready then
     local missingCount = #IS_ModuleLoadState.Missing
     if missingCount == 0 then
-        IS_Notify("Illegal Soccer", "v" .. IS_Version .. " loaded successfully", "Success", 3)
+        IS_Notify(
+            "Illegal Soccer",
+            "v" .. IS_Version .. " loaded successfully (" .. tostring(IS_ModuleLoadState.Loaded)
+                .. "/" .. tostring(IS_ModuleLoadState.Total) .. " game modules).",
+            "Success",
+            3
+        )
     else
         local moduleWord = missingCount == 1 and "module" or "modules"
         IS_Notify(
             "Illegal Soccer",
-            tostring(missingCount) .. " game " .. moduleWord .. " failed to load; see executor console for paths.",
+            tostring(IS_ModuleLoadState.Loaded) .. "/" .. tostring(IS_ModuleLoadState.Total)
+                .. " game modules loaded; " .. tostring(missingCount) .. " " .. moduleWord
+                .. " failed to load; see executor console for details.",
             "Warning",
             8
         )

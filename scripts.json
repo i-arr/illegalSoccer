@@ -9,7 +9,7 @@
         "126987974021910",
         "102433846300648"
       ],
-      "version": "1.9.15",
+      "version": "1.9.16",
       "working": true,
       "lastUpdated": "2027-01-02",
       "available": true,
@@ -37,7 +37,6 @@
         "Keeper Barricade Detection, Detour & Unstick",
         "Emergency Dive (Point-blank shots)",
         "Redirect & Deflection Prediction",
-        "Auto Dribble (Z), Flick Shot (X), Auto GK (G)",
         "Rush Carrier and Rush Range",
         "Auto Position and Manual Movement Priority",
         "English UI",
