@@ -9,11 +9,11 @@
         "126987974021910",
         "102433846300648"
       ],
-      "version": "1.9.7",
+      "version": "1.9.8",
       "working": true,
       "lastUpdated": "2027-01-02",
       "available": true,
-      "description": "Utility suite for Illegal Soccer with configurable shooting controls, Perfect Charge, smart auto-intercept, goalkeeper assists, organized movement, and hazard ESP.",
+      "description": "Utility suite for Illegal Soccer with keeper-aware shooting, smart auto-intercept, goalkeeper assists, organized movement, and hazard ESP.",
       "loadstring": "loadstring(game:HttpGet('https://i-arr.github.io/illegalSoccer/scripts/illegal.lua'))()",
       "tags": [
         "Utility",
@@ -24,13 +24,11 @@
       ],
       "features": [
         "Infinite Stamina (Native Bypass + Fallback)",
-        "Goal-Aware Curved Shots",
-        "Configurable Shot Placement and Post Clearance",
-        "Perfect Charge (Charge Only)",
+        "Keeper-Aware Shot Placement and Post Clearance",
         "Flick Shot",
         "Predictive Auto Intercept with Goal Shots and Teammate Passes",
         "Predictive Loose-Ball Recovery",
-        "Independent Curve and Flick Side-Streak Limits",
+        "Configurable Flick Side-Streak Limit",
         "Respawn-Aware Infinite Stamina",
         "Goal ESP",
         "Hazard ESP",
@@ -46,6 +44,7 @@
         "Server Hop & Rejoin"
       ],
       "changelog": [
+        "v1.9.8: Removes Curve Assist, One-tap Kick, and Perfect Charge; keeps keeper-aware shot placement and post clearance for Auto Intercept and keeper clears.",
         "v1.9.7: Tries direct protected module require before the asynchronous fallback and reports the exact missing module paths for current game builds.",
         "v1.9.6: Stores late lifecycle and server callbacks on shared state instead of top-level locals to avoid executor local-register limit errors.",
         "v1.9.5: Opens the main window and startup status before feature initialization so early runtime failures do not appear as no response; adds cleanup for interrupted startup.",
