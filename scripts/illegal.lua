@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.27"
+local IS_Version = "1.9.29"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -2035,7 +2035,7 @@ local GKS = {
     lastPlan = nil,
 }
 
-local GK_DirectionToken = {
+GK.DirectionToken = {
     forward = "F", left = "L", right = "R",
     leftForward = "LF", rightForward = "RF",
     back = "B", leftBack = "LB", rightBack = "RB",
@@ -2144,16 +2144,16 @@ local GKCfg = {
     debug = false,
 }
 
-local GK_RP = RaycastParams.new()
-GK_RP.FilterType = Enum.RaycastFilterType.Exclude
-GK_RP.RespectCanCollide = true
+GK.RP = RaycastParams.new()
+GK.RP.FilterType = Enum.RaycastFilterType.Exclude
+GK.RP.RespectCanCollide = true
 
-local GK_BarrierRP = RaycastParams.new()
-GK_BarrierRP.FilterType = Enum.RaycastFilterType.Include
-GK_BarrierRP.RespectCanCollide = false
+GK.BarrierRP = RaycastParams.new()
+GK.BarrierRP.FilterType = Enum.RaycastFilterType.Include
+GK.BarrierRP.RespectCanCollide = false
 
-local GK_SafeDepth = { at = 0, goal = nil, value = 0 }
-local GK_Excl = { at = 0, char = nil, list = {} }
+GK.SafeDepth = { at = 0, goal = nil, value = 0 }
+GK.Excl = { at = 0, char = nil, list = {} }
 
 local function GKFlat(v)
     return Vector3.new(v.X, 0, v.Z)
@@ -2522,21 +2522,21 @@ end
 
 local function GKBarricadeDepth(context)
     local now = os.clock()
-    if GK_SafeDepth.goal == context.goal and now - GK_SafeDepth.at < IS_Tune.SafeDepthRefresh then
-        return GK_SafeDepth.value
+    if GK.SafeDepth.goal == context.goal and now - GK.SafeDepth.at < IS_Tune.SafeDepthRefresh then
+        return GK.SafeDepth.value
     end
-    GK_SafeDepth.at = now
-    GK_SafeDepth.goal = context.goal
-    GK_SafeDepth.value = 0
+    GK.SafeDepth.at = now
+    GK.SafeDepth.goal = context.goal
+    GK.SafeDepth.value = 0
     local parts = IS_BarricadeParts()
     if #parts == 0 then return 0 end
-    GK_BarrierRP.FilterDescendantsInstances = parts
+    GK.BarrierRP.FilterDescendantsInstances = parts
     local width = GKGoalHalfWidth(context)
     local forward = context.forward
     local best = 0
     for _, offset in ipairs({ 0, width * 0.5, -width * 0.5, width * 0.9, -width * 0.9 }) do
         local origin = context.goal.Position + context.right * offset + Vector3.new(0, 1.5, 0)
-        local hit = IS_Workspace:Raycast(origin, forward * GKCfg.boxDepth, GK_BarrierRP)
+        local hit = IS_Workspace:Raycast(origin, forward * GKCfg.boxDepth, GK.BarrierRP)
         if hit then
             local thickness = 0
             local part = hit.Instance
@@ -2550,7 +2550,7 @@ local function GKBarricadeDepth(context)
             if clear > best then best = clear end
         end
     end
-    GK_SafeDepth.value = best
+    GK.SafeDepth.value = best
     return best
 end
 
@@ -2723,15 +2723,15 @@ end
 
 local function GKExclusions(char)
     local now = os.clock()
-    if GK_Excl.char == char and now - GK_Excl.at < IS_Tune.ExclusionRefresh then
-        return GK_Excl.list
+    if GK.Excl.char == char and now - GK.Excl.at < IS_Tune.ExclusionRefresh then
+        return GK.Excl.list
     end
     local list = { char }
     local okBall, ball = pcall(GKM.Renderer.GetBall)
     if okBall and ball then list[#list + 1] = ball end
-    GK_Excl.char = char
-    GK_Excl.at = now
-    GK_Excl.list = list
+    GK.Excl.char = char
+    GK.Excl.at = now
+    GK.Excl.list = list
     return list
 end
 
@@ -2743,8 +2743,8 @@ local function GKHitBlocks(hit)
 end
 
 local function GKPathFree(origin, delta, exclusions)
-    GK_RP.FilterDescendantsInstances = exclusions
-    return not GKHitBlocks(IS_Workspace:Raycast(origin, delta, GK_RP))
+    GK.RP.FilterDescendantsInstances = exclusions
+    return not GKHitBlocks(IS_Workspace:Raycast(origin, delta, GK.RP))
 end
 
 local function GKDetourSide(root, context, exclusions)
@@ -2787,8 +2787,8 @@ local function GKClampTarget(root, target, exclusions)
     local dist = flat.Magnitude
     if dist < 0.5 then return target end
     local dir = flat.Unit
-    GK_RP.FilterDescendantsInstances = exclusions
-    local hit = IS_Workspace:Raycast(origin, dir * dist, GK_RP)
+    GK.RP.FilterDescendantsInstances = exclusions
+    local hit = IS_Workspace:Raycast(origin, dir * dist, GK.RP)
     if GKHitBlocks(hit) then
         local stop = math.max(0, hit.Distance - IS_Tune.TargetStandoff)
         return origin + dir * stop
@@ -3252,7 +3252,7 @@ local function GKDirections(f)
 end
 
 local function GKMakeDive(f, kind, delay, name)
-    local token = GK_DirectionToken[name] or name
+    local token = GK.DirectionToken[name] or name
     local basis = CFrame.lookAt(f.rootCF.Position, f.rootCF.Position + f.context.forward)
     local choice = GKM.Dive.GetDirectionChoiceByName(token)
     local origin = kind == "JUMP_DIVE" and GKJumpedRoot(f, delay, GKS.queueEstimate)
@@ -4456,7 +4456,7 @@ local function GKRushPlan(carrier, rootCF, context, cameraCF, char)
     local depthDelta = carrierDepth - keeperDepth
     local straight = carrier.close == true or carrier.boxWindow == true
     for _, name in ipairs(GKCfg.rushDirections) do
-        local token = GK_DirectionToken[name] or name
+        local token = GK.DirectionToken[name] or name
         local choice = GKM.Dive.GetDirectionChoiceByName(token)
         local direction = GKM.Dive.GetWorldDirection(choice, cameraCF, GKUnit(rootCF.LookVector))
         local forward = direction:Dot(context.forward)
@@ -5164,6 +5164,7 @@ IS_Track(IS_RunService.Heartbeat:Connect(function(dt)
     if not ok then GKHandleRuntimeFailure(err) end
 end))
 
+local function IS_BuildInterface()
 local IS_Tabs = {
     Main = IS_Shared.StartupTab,
     Striker = IS_Window:AddTab({ Title = "Striker", Icon = "target" }),
@@ -5470,6 +5471,9 @@ IS_Tabs.Settings:AddButton({
 })
 IS_Window:BuildConfigSection(IS_Tabs.Settings)
 IS_Shared.StartupTab = nil
+end
+
+IS_BuildInterface()
 
 IS_Env.IS_HubCleanup = IS_Shared.Unload
 IS_Env.IS_Unload = IS_Shared.Unload
