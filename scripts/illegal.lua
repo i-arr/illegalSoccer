@@ -20,7 +20,53 @@ do
 
     IS_StartupWarning = startupWarning
 
-    local source = game:HttpGet("https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua")
+    local function httpGet(url)
+        local errors = {}
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok and type(body) == "string" and body ~= "" then return body end
+        errors[#errors + 1] = "game:HttpGet: " .. tostring(body)
+
+        local requests = {}
+        local function addRequest(fn)
+            if type(fn) ~= "function" then return end
+            for _, existing in ipairs(requests) do
+                if existing == fn then return end
+            end
+            requests[#requests + 1] = fn
+        end
+        addRequest(request)
+        addRequest(http_request)
+        addRequest(IS_Env.request)
+        addRequest(IS_Env.http_request)
+        if type(IS_Env.syn) == "table" then addRequest(IS_Env.syn.request) end
+        if type(IS_Env.http) == "table" then addRequest(IS_Env.http.request) end
+
+        for _, requestFn in ipairs(requests) do
+            local requestOk, response = pcall(requestFn, { Url = url, Method = "GET" })
+            if requestOk then
+                if type(response) == "string" and response ~= "" then return response end
+                if type(response) == "table" then
+                    local status = tonumber(response.StatusCode or response.Status)
+                    local responseBody = response.Body
+                    if type(responseBody) == "string" and responseBody ~= ""
+                        and response.Success ~= false and (not status or (status >= 200 and status < 300)) then
+                        return responseBody
+                    end
+                    errors[#errors + 1] = "request API returned status " .. tostring(status or response.Success)
+                end
+            else
+                errors[#errors + 1] = "request API: " .. tostring(response)
+            end
+        end
+        error(table.concat(errors, "; "))
+    end
+
+    local url = "https://i-arr.github.io/illegalSoccer/external/eazyuilib/eazyui.lua"
+    local okSource, source = pcall(httpGet, url)
+    if not okSource then
+        IS_StartupWarning("could not download the UI library: " .. tostring(source))
+        return
+    end
     if type(source) ~= "string" or source == "" then
         IS_StartupWarning("the UI library download returned an empty response")
         return
@@ -29,12 +75,17 @@ do
         IS_StartupWarning("this executor does not provide loadstring")
         return
     end
-    local chunk, compileError = loadstring(source)
-    if type(chunk) ~= "function" then
-        IS_StartupWarning("could not compile the UI library: " .. tostring(compileError))
+    local okCompile, chunk, compileError = pcall(loadstring, source)
+    if not okCompile or type(chunk) ~= "function" then
+        IS_StartupWarning("could not compile the UI library: " .. tostring(compileError or chunk))
         return
     end
-    IS_Eazy = chunk()
+    local okLibrary, library = pcall(chunk)
+    if not okLibrary then
+        IS_StartupWarning("the UI library failed during startup: " .. tostring(library))
+        return
+    end
+    IS_Eazy = library
     if type(IS_Eazy) ~= "table" or type(IS_Eazy.CreateWindow) ~= "function"
         or type(IS_Eazy.Notify) ~= "function" then
         IS_StartupWarning("the downloaded UI library has an unexpected format")
@@ -43,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.3"
+local IS_Version = "1.9.4"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -5526,11 +5577,11 @@ IS_Tabs.Main:AddParagraph({
 IS_Tabs.Main:AddSection({ Title = "information" })
 IS_Tabs.Main:AddParagraph({
     Title = "Version Info",
-    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
+    Content = "Script: v" .. IS_Version .. "\nUI Library: Eazy UI " .. tostring(IS_UIVersion) .. "\nDeveloper: i-arr\nGitHub: github.com/i-arr\n\nChangelog v1.9.4:\n- Restored executor HTTP request fallbacks for UI downloads while keeping direct window startup for compatibility\n\nPrevious fixes v1.9.1:\n- Includes measured horizontal momentum briefly after a dive so goalkeeper positioning predicts residual movement\n- Selects the goal depth axis from its actual horizontal dimensions and uses the ball or defended side to orient it\n\nPrevious fixes v1.9.0:\n- Updated the UI icon and added charge-only Perfect Charge\n- Added keeper-aware or fixed-side placement for one-tap goal kicks\n- Made post clearance configurable for one-tap and curved-shot targets\n- Added Auto to Curve side selection\n\nPrevious fixes v1.8.0:\n- Replaced the recurring stamina refresh loop with activation and respawn-only updates\n- Moved stamina and auto-dribble controls into a dedicated Movement tab\n- Added independent Curve and Flick side-streak limits\n\nPrevious fixes v1.7.1:\n- Keeps Auto GK positioning when a valid opponent carrier moves away from goal during a redirect hold\n- Maintains near-post coverage for valid holders wider than the normal cover margin\n- Leaves released-ball threat prediction and imminent goal-line dives unchanged\n\nPrevious fixes v1.7.0:\n- Predicts the contact point and optimal jump timing for incoming balls\n- Shoots toward a keeper-aware goal opening near goal and kick-passes to a safe teammate from farther away\n- Falls back to a deterministic goal shot when no safe pass is available\n- Recovers toward predicted landing or rolling-ball intercept points after misses and rebounds\n- Pauses dives when ball possession cannot be verified, avoiding guessed save attempts\n- Makes recovery optional and lets manual movement take priority\n\nPrevious fixes v1.6.1:\n- Kept Auto GK positioning during valid opponent redirect holds near goalposts\n- Preserved imminent goal-line dives after the ball is released\n\nPrevious fixes v1.6.0:\n- Curve Assist aims wide and bends back toward a safe goal opening\n- Selects the open side around a detected opposing goalkeeper\n- Adds post and crossbar clearance margins to curved-shot targets\n\nPrevious fixes v1.5.0:\n- Rejected fake goalkeeper threats above or beside the goal\n- Preserved dive assist in Silent GK mode\n- Added distance-scaled keeper clear passes to teammates\n- Added Hazard ESP support for placed barricades and map hazards\n\nPrevious fixes v1.4.0:\n- Added predictive auto-intercept with timed jumps and goal-aimed shots\n\nPrevious fixes v1.3.0:\n- Fixed Anti-Redirect\n- Fixed Far-Away Shot Overshoot & Walk-In Positioning\n- Stopped Auto GK Diving On Teammate Backpasses\n- Fixed Near-Range Up/Down Shot Detection & Vertical Dive Assist\n- Added Anti Flying Jump\n- Synced Shot Solver With Live Movement & Side-Spin Velocity\n- Fixed Partial-Charge & Airborne Downward Shot Aim\n- Updated Shot Velocity Arguments To Match Current Game",
 })
 IS_Tabs.Main:AddParagraph({
     Title = "Startup diagnostics",
-    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. CreateWindow runs directly because some executor runtimes reject yielding UI startup calls inside pcall.",
+    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. UI downloads try game:HttpGet and executor request APIs; CreateWindow runs directly for executor compatibility.",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })

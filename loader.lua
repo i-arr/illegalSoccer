@@ -7,22 +7,65 @@ local RequestURL = URL .. "?t=" .. tostring(tick())
 local RawHttpGet = game.HttpGet
 
 local function Fetch(url)
+    local errors = {}
     if RawHttpGet then
         local ok, res = pcall(RawHttpGet, game, url)
         if ok and type(res) == "string" and #res > 0 then
             return res
         end
+        errors[#errors + 1] = "game:HttpGet: " .. tostring(res)
     end
     local ok2, res2 = pcall(function() return game:HttpGet(url) end)
     if ok2 and type(res2) == "string" and #res2 > 0 then
         return res2
     end
-    return nil
+    errors[#errors + 1] = "game:HttpGet: " .. tostring(res2)
+
+    local env = _G
+    pcall(function()
+        if type(getgenv) == "function" then
+            local executorEnv = getgenv()
+            if type(executorEnv) == "table" then env = executorEnv end
+        end
+    end)
+    local requests = {}
+    local function addRequest(fn)
+        if type(fn) ~= "function" then return end
+        for _, existing in ipairs(requests) do
+            if existing == fn then return end
+        end
+        requests[#requests + 1] = fn
+    end
+    addRequest(request)
+    addRequest(http_request)
+    addRequest(env.request)
+    addRequest(env.http_request)
+    if type(env.syn) == "table" then addRequest(env.syn.request) end
+    if type(env.http) == "table" then addRequest(env.http.request) end
+
+    for _, requestFn in ipairs(requests) do
+        local requestOk, response = pcall(requestFn, { Url = url, Method = "GET" })
+        if requestOk then
+            if type(response) == "string" and #response > 0 then return response end
+            if type(response) == "table" then
+                local status = tonumber(response.StatusCode or response.Status)
+                local body = response.Body
+                if type(body) == "string" and #body > 0 and response.Success ~= false
+                    and (not status or (status >= 200 and status < 300)) then
+                    return body
+                end
+                errors[#errors + 1] = "request API returned status " .. tostring(status or response.Success)
+            end
+        else
+            errors[#errors + 1] = "request API: " .. tostring(response)
+        end
+    end
+    return nil, table.concat(errors, "; ")
 end
 
-local raw = Fetch(RequestURL)
+local raw, manifestError = Fetch(RequestURL)
 if not raw or #raw == 0 then
-    warn("loader: failed to fetch scripts.json")
+    warn("loader: failed to fetch scripts.json: " .. tostring(manifestError))
     return
 end
 
@@ -76,9 +119,13 @@ end
 
 if match then
     local url = match.loadstring:match("https?://[^'\"]+")
-    local code = Fetch(url .. "?t=" .. tostring(tick()))
+    local code, scriptError = Fetch(url .. "?t=" .. tostring(tick()))
     
     if code and #code > 0 then
+        if type(loadstring) ~= "function" then
+            warn("loader: this executor does not provide loadstring")
+            return
+        end
         local func, err = loadstring(code)
         if func then
             func()
@@ -86,7 +133,7 @@ if match then
             warn("loader: failed to compile script " .. match.name .. " - " .. tostring(err))
         end
     else
-        warn("loader: failed to download " .. match.name)
+        warn("loader: failed to download " .. match.name .. ": " .. tostring(scriptError))
     end
     return
 end
