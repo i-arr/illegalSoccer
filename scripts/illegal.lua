@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.31"
+local IS_Version = "1.9.33"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -187,6 +187,7 @@ local IS_Defaults = {
     CurveNearGoal = false,
     CurveNearGoalRange = IS_Tune.NearGoalDefault,
     AutoDribble = false,
+    NoGKShot = false,
     GoalESP = false,
     FlickShot = false,
     FlickRandomSide = true,
@@ -366,6 +367,7 @@ local IS_ModulePaths = {
     Renderer = "Client.Gameplay.Ball.Renderer",
     Controllers = "Modules.Characters.CharacterControllers",
     BarricadeStrikes = "Modules.Items.BarricadeStrikes",
+    Movement = "Client.Gameplay.Player.Movement",
 }
 
 local IS_ModuleLoadState = {
@@ -1730,7 +1732,10 @@ end
 local IS_Slides = setmetatable({}, { __mode = "k" })
 local IS_Kicks = setmetatable({}, { __mode = "k" })
 local IS_Dodge = { startedAt = 0, durations = {} }
-local IS_Dribble = { nextScan = 0, lastFire = 0, firedRoot = nil, firedKind = nil }
+local IS_Dribble = {
+    nextScan = 0, lastFire = 0, firedRoot = nil, firedKind = nil,
+    nextShotAt = 0, firedShotKey = nil, jumpReleaseAt = 0,
+}
 
 IS_Shared.KickDirectionArg = function(...)
     for index = 1, select("#", ...) do
@@ -2043,9 +2048,83 @@ local function IS_FindThreat(hrp, now)
     return best
 end
 
-IS_DribbleTick = function(immediate)
-    if not IS_Running or not IS_Config.AutoDribble or not IS_Slide.ready then return end
+local function IS_NoGKShotAction(character, hrp, threat)
+    if not IS_Config.NoGKShot or IS_IsKeeper(character) then return false end
+    if not threat or not threat.root or not threat.root.Parent then return false end
+    if threat.kind ~= "KICK" then return false end
     local now = os.clock()
+    if now < IS_Dribble.nextShotAt then return false end
+    local key = tostring(threat.root) .. ":" .. threat.kind
+    if IS_Dribble.firedShotKey == key then return false end
+
+    local movement = IS_M.Movement
+    local jumpStarted = false
+    if movement and type(movement.Jump) == "function" and type(movement.ReleaseJump) == "function" then
+        local hum = IS_Humanoid(character)
+        if hum and hum.Health > 0 then
+            local landed = false
+            local controllers = IS_M.Controllers
+            if controllers and type(controllers.IsLanded) == "function" then
+                local ok, value = pcall(controllers.IsLanded, character, hum)
+                landed = ok and value == true
+            end
+            if hum.FloorMaterial == Enum.Material.Air then landed = false end
+            if landed then
+                local ok, requested = pcall(movement.Jump)
+                jumpStarted = ok and requested ~= false
+                if jumpStarted then IS_Dribble.jumpReleaseAt = now + 0.18 end
+            end
+        end
+    end
+
+    local controls = IS_M.Controls
+    local client = IS_M.ShootClient
+    local kickStarted = false
+    if controls and client and type(controls.CreateInput) == "function"
+        and type(controls.IsAvailable) == "function"
+        and type(client.HandleInputBegan) == "function"
+        and type(client.HandleInputEnded) == "function" then
+        local okAvailable, available = pcall(controls.IsAvailable, "Kick")
+        if okAvailable and available == true then
+            local okInput, input = pcall(controls.CreateInput, "Kick")
+            if okInput and input then
+                if type(input) == "table" and input.UserInputState == nil then
+                    pcall(function() input.UserInputState = Enum.UserInputState.Begin end)
+                end
+                local okBegan = pcall(client.HandleInputBegan, input)
+                kickStarted = okBegan
+                if kickStarted then
+                    task.delay(0.035, function()
+                        pcall(function()
+                            if type(input) == "table" then
+                                input.UserInputState = Enum.UserInputState.End
+                            end
+                            client.HandleInputEnded(input)
+                        end)
+                    end)
+                end
+            end
+        end
+    end
+
+    if jumpStarted or kickStarted then
+        IS_Dribble.firedShotKey = key
+        IS_Dribble.nextShotAt = now + IS_Tune.FireGap
+        return true
+    end
+    return false
+end
+
+IS_DribbleTick = function(immediate)
+    if not IS_Running or (not IS_Config.AutoDribble and not IS_Config.NoGKShot) or not IS_Slide.ready then return end
+    local now = os.clock()
+    if IS_Dribble.jumpReleaseAt > 0 and now >= IS_Dribble.jumpReleaseAt then
+        local movement = IS_M.Movement
+        if movement and type(movement.ReleaseJump) == "function" then
+            pcall(movement.ReleaseJump)
+        end
+        IS_Dribble.jumpReleaseAt = 0
+    end
     if not immediate and now < IS_Dribble.nextScan then return end
     IS_Dribble.nextScan = now + IS_Tune.Scan
 
@@ -2063,8 +2142,11 @@ IS_DribbleTick = function(immediate)
     if not threat then
         IS_Dribble.firedRoot = nil
         IS_Dribble.firedKind = nil
+        IS_Dribble.firedShotKey = nil
         return
     end
+
+    if IS_NoGKShotAction(character, hrp, threat) then return end
 
     local controls = IS_M.Controls
     local okAvailable, available = pcall(controls.IsAvailable, "Dribble")
@@ -5320,6 +5402,20 @@ IS_Shared.AutoDribbleToggle = IS_DribbleToggle
 IS_Tabs.Striker:AddParagraph({
     Title = "Dribble cooldown",
     Content = "The game blocks Dribble for a few seconds after each use, so back to back threats can still land.",
+})
+IS_Tabs.Striker:AddToggle({
+    Title = "No GK Shot",
+    Description = "When not a goalkeeper, jumps and uses the Kick action against nearby incoming shots",
+    Flag = "IS_NoGKShot",
+    Default = IS_Config.NoGKShot,
+    Callback = function(state)
+        IS_Config.NoGKShot = state == true
+        if not state then
+            IS_Dribble.firedShotKey = nil
+            IS_Dribble.nextShotAt = 0
+            IS_Dribble.jumpReleaseAt = 0
+        end
+    end,
 })
 
 IS_Tabs.Striker:AddSection({ Title = "shooting" })
