@@ -17,3 +17,5 @@ The script fetches its UI library with `game:HttpGet`, then tries common executo
 The main window opens before feature initialization and shows a startup status. If it stays on the startup message, check the executor console; that indicates initialization stopped before the features finished loading.
 
 Lifecycle and server callbacks are stored on shared state to reduce top-level local-register usage for executor compilers with stricter limits.
+
+Game modules are loaded with a protected direct `require` attempt followed by an asynchronous fallback. Missing or incompatible modules are reported by name and path in the executor console.

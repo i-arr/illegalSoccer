@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.6"
+local IS_Version = "1.9.7"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -320,6 +320,9 @@ local function IS_Humanoid(character)
 end
 
 local function IS_Require(obj)
+    local directOk, directValue = pcall(require, obj)
+    if directOk then return directValue end
+
     local done, requireOk, requireValue = false, false, nil
     task.spawn(function()
         requireOk, requireValue = pcall(require, obj)
@@ -387,10 +390,12 @@ IS_ModuleLoadState.Pending = IS_ModuleLoadState.Total
 task.defer(function()
     for moduleName, modulePath in pairs(IS_ModulePaths) do
         local ok, module = pcall(IS_LoadModule, modulePath)
-        if ok then
+        if ok and type(module) == "table" then
             IS_M[moduleName] = module
         else
-            warn("Illegal Soccer: failed to load game module " .. moduleName .. ": " .. tostring(module))
+            local reason = ok and "module was not found or did not return a table" or tostring(module)
+            local failure = moduleName .. " (" .. modulePath .. "): " .. reason
+            warn("Illegal Soccer: failed to load game module " .. failure)
         end
         IS_ModuleLoadState.Pending = IS_ModuleLoadState.Pending - 1
     end
@@ -5599,7 +5604,7 @@ IS_Tabs.Main:AddParagraph({
 })
 IS_Tabs.Main:AddParagraph({
     Title = "Startup diagnostics",
-    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. UI downloads try game:HttpGet and executor request APIs; lifecycle callbacks use shared fields to reduce executor local-register pressure.",
+    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. Module loading tries direct require first, then an asynchronous fallback; missing module paths are printed to the executor console.",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })
