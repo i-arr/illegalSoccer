@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.5"
+local IS_Version = "1.9.6"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -5375,7 +5375,7 @@ local function GKSetEnabled(state)
     return true
 end
 
-local function IS_ResolveRequest()
+IS_Shared.ResolveRequest = function()
     local ok, env = pcall(function()
         if type(getgenv) == "function" then return getgenv() end
         return _G
@@ -5390,11 +5390,11 @@ local function IS_ResolveRequest()
     return nil
 end
 
-local function IS_ServerHop()
+IS_Shared.ServerHop = function()
     local placeId = game.PlaceId
     local jobId = game.JobId
     local ok, payload = pcall(function()
-        local req = IS_ResolveRequest()
+        local req = IS_Shared.ResolveRequest()
         if not req then return nil end
         local res = req({
             Url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=%d", placeId, IS_Tune.HopLimit),
@@ -5429,7 +5429,7 @@ local function IS_ServerHop()
     end)
 end
 
-local function IS_Unload()
+IS_Shared.Unload = function()
     if not IS_Running then return end
     IS_AutoIntercept.Set(false)
     IS_Config.TapKick = false
@@ -5469,7 +5469,7 @@ end
 
 IS_Shared.CurveResolve = IS_ResolveCurve
 
-local function IS_OnModulesLoaded()
+IS_Shared.OnModulesLoaded = function()
     if not IS_Running then return end
     if IS_OldCore ~= IS_M.KickCore then
         IS_Shared.CurveHooked = false
@@ -5514,9 +5514,9 @@ local function IS_OnModulesLoaded()
     end
 end
 
-IS_ModuleLoadState.OnComplete = IS_OnModulesLoaded
+IS_ModuleLoadState.OnComplete = IS_Shared.OnModulesLoaded
 if IS_ModuleLoadState.Ready then
-    task.defer(IS_OnModulesLoaded)
+    task.defer(IS_Shared.OnModulesLoaded)
 end
 
 IS_Track(IS_UserInput.InputBegan:Connect(function(input, processed)
@@ -5600,7 +5600,7 @@ IS_Tabs.Main:AddParagraph({
 })
 IS_Tabs.Main:AddParagraph({
     Title = "Startup diagnostics",
-    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. UI downloads try game:HttpGet and executor request APIs; CreateWindow runs directly for executor compatibility.",
+    Content = "Run loader.lua or scripts/illegal.lua, not the Eazy UI library by itself. UI downloads try game:HttpGet and executor request APIs; lifecycle callbacks use shared fields to reduce executor local-register pressure.",
 })
 
 IS_Tabs.Main:AddSection({ Title = "goal esp" })
@@ -5969,7 +5969,7 @@ IS_Tabs.Server:AddButton({
     Title = "Server Hop",
     Description = "Joins a different public server",
     ButtonText = "Join",
-    Callback = IS_ServerHop,
+    Callback = IS_Shared.ServerHop,
 })
 
 IS_Tabs.Settings:AddSection({ Title = "misc" })
@@ -5977,7 +5977,7 @@ IS_Tabs.Settings:AddButton({
     Title = "Unload",
     Description = "Stops every feature and closes the panel",
     ButtonText = "Unload",
-    Callback = IS_Unload,
+    Callback = IS_Shared.Unload,
 })
 IS_Window:BuildConfigSection(IS_Tabs.Settings)
 
@@ -5993,8 +5993,8 @@ if type(IS_Shared.StartupStatus) == "table" then
 end
 IS_Shared.StartupTab = nil
 
-IS_Env.IS_HubCleanup = IS_Unload
-IS_Env.IS_Unload = IS_Unload
+IS_Env.IS_HubCleanup = IS_Shared.Unload
+IS_Env.IS_Unload = IS_Shared.Unload
 
 task.defer(function()
     if IS_Config.GoalESP and not IS_GoalEsp.on then IS_GoalEspSet(true) end

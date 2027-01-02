@@ -9,7 +9,7 @@
         "126987974021910",
         "102433846300648"
       ],
-      "version": "1.9.5",
+      "version": "1.9.6",
       "working": true,
       "lastUpdated": "2027-01-02",
       "available": true,
@@ -46,6 +46,7 @@
         "Server Hop & Rejoin"
       ],
       "changelog": [
+        "v1.9.6: Stores late lifecycle and server callbacks on shared state instead of top-level locals to avoid executor local-register limit errors.",
         "v1.9.5: Opens the main window and startup status before feature initialization so early runtime failures do not appear as no response; adds cleanup for interrupted startup.",
         "v1.9.4: Restored executor request API fallbacks for downloading the UI library and report download failures; kept CreateWindow as a direct call for Delta compatibility.",
         "v1.9.3: Restored direct game:HttpGet and CreateWindow startup calls for executor compatibility; the Eazy UI library URL is not a standalone script entrypoint.",
