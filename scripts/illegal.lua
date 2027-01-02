@@ -130,8 +130,6 @@ if type(IS_Shared.Bindings) == "table" then
 end
 IS_Shared.Bindings = {}
 
-local IS_CurveSchema = 2
-
 local IS_Tune = {
     Scan = 0.008, FireGap = 0.35, QualifyPadding = 5, ContactPadding = 1.2,
     CloseNow = 2, ScanRange = 44, InterceptSteps = 12, FireLead = 0.10,
@@ -303,9 +301,11 @@ end
 
 IS_Config.CurveMaxStreak = IS_StreakLimit(IS_Config.CurveMaxStreak)
 IS_Config.FlickMaxStreak = IS_StreakLimit(IS_Config.FlickMaxStreak)
-local IS_ShotPostClearance = IS_Config.ShotPostClearance
-if not IS_Finite(IS_ShotPostClearance) then IS_ShotPostClearance = IS_Tune.CurvePostMargin end
-IS_Config.ShotPostClearance = math.clamp(IS_ShotPostClearance, 0, 6)
+do
+    local v = IS_Config.ShotPostClearance
+    if not IS_Finite(v) then v = IS_Tune.CurvePostMargin end
+    IS_Config.ShotPostClearance = math.clamp(v, 0, 6)
+end
 
 local function IS_Flat(v)
     return Vector3.new(v.X, 0, v.Z)
@@ -371,8 +371,8 @@ local IS_ModulePaths = {
     BarricadeStrikes = "Modules.Items.BarricadeStrikes",
 }
 
-local IS_OldCore = IS_Shared.Modules and IS_Shared.Modules.KickCore
 local IS_ModuleLoadState = {
+    OldCore = IS_Shared.Modules and IS_Shared.Modules.KickCore,
     Total = 0,
     Pending = 0,
     Ready = false,
@@ -403,9 +403,8 @@ end)
 local IS_Slide = {
     delay = 0, active = 0, total = 0,
     travel = 0, dashDistance = 0, dashSeconds = 0,
-    reachMax = 0, ready = false,
+    reachMax = 0, ready = false, boxHalf = 0,
 }
-local IS_BoxHalf = 0
 
 local function IS_LoadSlide()
     local tackle = IS_M.SlideTackle
@@ -437,7 +436,7 @@ local function IS_LoadSlide()
     if IS_Finite(reachMax) and reachMax > 0 then
         IS_Slide.reachMax = reachMax
     end
-    IS_BoxHalf = math.max(box.Size.X, box.Size.Z) * 0.5
+    IS_Slide.boxHalf = math.max(box.Size.X, box.Size.Z) * 0.5
     IS_Slide.ready = true
     return true
 end
@@ -615,7 +614,7 @@ local function IS_InstallCurveHook()
     end
     if #IS_CurveHooks > 0 then
         IS_Shared.CurveHooked = true
-        IS_Shared.CurveSchema = IS_CurveSchema
+        IS_Shared.CurveSchema = 2
         return true
     end
     local original = core.LimitCurveChange
@@ -636,7 +635,7 @@ local function IS_InstallCurveHook()
     if not (ok and core.LimitCurveChange == wrapper) then return false end
     IS_CurveHooks[#IS_CurveHooks + 1] = { object = core, original = original, replacement = wrapper }
     IS_Shared.CurveHooked = true
-    IS_Shared.CurveSchema = IS_CurveSchema
+    IS_Shared.CurveSchema = 2
     return true
 end
 
@@ -645,8 +644,8 @@ if type(IS_FlickState) ~= "table" then
     IS_FlickState = {}
     IS_Shared.FlickState = IS_FlickState
 end
-local IS_AimHookSchema = 2
 do
+local IS_AimHookSchema = 2
     local state = IS_FlickState
     if state.object and state.wrapper and state.original and state.object.SetDirection == state.wrapper then
         pcall(function() state.object.SetDirection = state.original end)
@@ -1815,7 +1814,7 @@ local function IS_InstallFlickAimHook()
     if not (aim and type(aim.SetDirection) == "function") then return false end
     local state = IS_FlickState
     if state.object == aim and state.wrapper and aim.SetDirection == state.wrapper
-        and state.schema == IS_AimHookSchema then
+        and state.schema == 2 then
         return true
     end
     if state.object and state.wrapper and state.object.SetDirection == state.wrapper then
@@ -1866,7 +1865,7 @@ local function IS_InstallFlickAimHook()
     state.object = aim
     state.original = original
     state.wrapper = wrapper
-    state.schema = IS_AimHookSchema
+    state.schema = 2
     return true
 end
 
@@ -2227,8 +2226,6 @@ local function IS_GoalEspSet(on)
 end
 
 local IS_StaminaFallback = { on = false, installed = false }
-local IS_StaminaCharacterConnection
-
 local function IS_InstallStaminaFallback()
     if IS_StaminaFallback.installed then return true end
     local installed = false
@@ -2300,8 +2297,8 @@ local function IS_ToggleInfStamina(enable)
         return true
     end
     if not IS_ApplyStamina() then return false end
-    if not IS_StaminaCharacterConnection then
-        IS_StaminaCharacterConnection = IS_Track(IS_LocalPlayer.CharacterAdded:Connect(function()
+    if not IS_StaminaFallback.characterConnection then
+        IS_StaminaFallback.characterConnection = IS_Track(IS_LocalPlayer.CharacterAdded:Connect(function()
             task.delay(0.25, function()
                 if IS_Running and IS_Config.InfStamina then
                     IS_ApplyStamina()
@@ -2361,10 +2358,11 @@ local function IS_ResolveByUserId(userId)
     return nil
 end
 
-local IS_CandidateCache = { at = 0, list = {} }
+IS_M._candidateCache = { at = 0, list = {} }
 
 local function IS_Candidates()
     local now = os.clock()
+    local IS_CandidateCache = IS_M._candidateCache
     if now - IS_CandidateCache.at < IS_Tune.CandidateRefresh then
         return IS_CandidateCache.list
     end
@@ -2394,7 +2392,7 @@ local function IS_Candidates()
             for _, child in ipairs(npcs:GetChildren()) do add(child, child) end
         end
     end
-    IS_CandidateCache.list = list
+    IS_M._candidateCache.list = list
     return list
 end
 
@@ -2469,10 +2467,11 @@ IS_AutoIntercept.SelectAction = function(origin)
     return { kind = "shot", direction = shotDirection.Unit }
 end
 
-local IS_Barricades = { at = 0, list = {} }
+IS_M._barricadeCache = { at = 0, list = {} }
 
 local function IS_BarricadeParts()
     local now = os.clock()
+    local IS_Barricades = IS_M._barricadeCache
     if now - IS_Barricades.at < IS_Tune.ObstacleRefresh then return IS_Barricades.list end
     IS_Barricades.at = now
     local list = {}
@@ -2487,7 +2486,7 @@ local function IS_BarricadeParts()
             end
         end)
     end
-    IS_Barricades.list = list
+    IS_M._barricadeCache.list = list
     return list
 end
 
@@ -2770,8 +2769,8 @@ end
 
 local function IS_SlideThreat(hrp, entry, now, lead)
     local root, character = entry.root, entry.character
-    local qualify = IS_BoxHalf + IS_Tune.QualifyPadding
-    local contact = IS_BoxHalf + IS_Tune.ContactPadding
+    local qualify = IS_Slide.boxHalf + IS_Tune.QualifyPadding
+    local contact = IS_Slide.boxHalf + IS_Tune.ContactPadding
     local windowStart = IS_Slide.delay
     local windowEnd = IS_Slide.delay + IS_Slide.active
     local offset = IS_Flat(hrp.Position - root.Position)
@@ -5471,7 +5470,7 @@ IS_Shared.CurveResolve = IS_ResolveCurve
 
 IS_Shared.OnModulesLoaded = function()
     if not IS_Running then return end
-    if IS_OldCore ~= IS_M.KickCore then
+    if IS_ModuleLoadState.OldCore ~= IS_M.KickCore then
         IS_Shared.CurveHooked = false
         IS_Shared.CurveSchema = nil
     end
@@ -5498,7 +5497,7 @@ IS_Shared.OnModulesLoaded = function()
     end
     GKConnectObservers()
 
-    if IS_Shared.CurveHooked and IS_Shared.CurveSchema ~= IS_CurveSchema then
+    if IS_Shared.CurveHooked and IS_Shared.CurveSchema ~= 2 then
         IS_Notify("Illegal Soccer", "Rejoin once to refresh the curve hook.", "Warning", 8)
     end
     if IS_ModuleLoadState.NotifyOnComplete then
