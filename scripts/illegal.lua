@@ -94,7 +94,7 @@ do
 end
 
 if not IS_Eazy then return end
-local IS_Version = "1.9.26"
+local IS_Version = "1.9.27"
 local IS_UIVersion = IS_Eazy.Version
 
 local IS_Players = game:GetService("Players")
@@ -1077,6 +1077,19 @@ local function IS_FlickForceRealPhase()
     IS_FlickPushPayload()
 end
 
+local function IS_FlickRefreshPayload()
+    local state = IS_FlickState
+    if not (state and state.active and state.phase == "real") then return end
+    IS_FlickPushPayload()
+    if state.lastPayload and type(state.lastPayload) == "table" then
+        local payload = state.lastPayload
+        if payload.Direction and typeof(payload.Direction) == "Vector3"
+            and typeof(payload.Origin) == "Vector3" then
+            payload.CameraCFrame = CFrame.lookAt(payload.Origin, payload.Origin + payload.Direction)
+        end
+    end
+end
+
 local function IS_UninstallFlickAimHook()
     local state = IS_FlickState
     if state.object and state.wrapper and state.object.SetDirection == state.wrapper then
@@ -1251,9 +1264,12 @@ local function IS_InstallFlickClientHook()
                 pcall(IS_FlickForceRealPhase)
                 if type(client.UpdateAim) == "function" then pcall(client.UpdateAim) end
             end
+            pcall(IS_FlickRefreshPayload)
             if state.chargeInput == input then state.chargeInput = nil end
         end
-        return originalEnded(input, ...)
+        local result = originalEnded(input, ...)
+        pcall(IS_FlickRefreshPayload)
+        return result
     end
     local installed = pcall(function()
         client.HandleInputBegan = beganWrapper
@@ -2234,6 +2250,20 @@ local function GKDiveConstant(name, fallback)
     return fallback
 end
 
+local function GKPredictionHorizon()
+    local constants = GKM.Prediction and GKM.Prediction.Constants
+    local horizon = type(constants) == "table" and constants.GoalCrossingMaximumPredictionSeconds
+    if GKNum(horizon) and horizon > 0 then return horizon end
+    return GKCfg.diveWindow
+end
+
+local function GKContactPadding()
+    local constants = GKM.Contacts and GKM.Contacts.Constants
+    local padding = type(constants) == "table" and constants.ContactPadding
+    if GKNum(padding) and padding >= 0 then return padding end
+    return GKCfg.contactPaddingFloor
+end
+
 local function GKVec(v)
     return typeof(v) == "Vector3" and GKNum(v.X) and GKNum(v.Y) and GKNum(v.Z)
 end
@@ -2328,14 +2358,6 @@ local function GKValidateModules()
     end
     if not GKNum(GKM.Physics.BallRadius) or GKM.Physics.BallRadius <= 0 then
         return false, "Incompatible module " .. GKModulePaths.Physics .. ": invalid BallRadius"
-    end
-    if type(GKM.Prediction.Constants) ~= "table"
-        or not GKNum(GKM.Prediction.Constants.GoalCrossingMaximumPredictionSeconds)
-        or GKM.Prediction.Constants.GoalCrossingMaximumPredictionSeconds <= 0 then
-        return false, "Incompatible module " .. GKModulePaths.Prediction .. ": invalid Constants"
-    end
-    if type(GKM.Contacts.Constants) ~= "table" then
-        return false, "Incompatible module " .. GKModulePaths.Contacts .. ": missing Constants"
     end
     for _, name in ipairs({ "AirReceive", "Receive" }) do
         local box = GKM.Hitboxes[name]
@@ -2800,7 +2822,7 @@ end
 local function GKOwnCrossing(state, world, context, timestamp)
     local goal = context.goal.Position
     local forward = context.forward
-    local maxTime = math.min(GKM.Prediction.Constants.GoalCrossingMaximumPredictionSeconds, GKCfg.ownCrossingHorizon)
+    local maxTime = math.min(GKPredictionHorizon(), GKCfg.ownCrossingHorizon)
     local scratch = {}
     local previous = state.Position
     local previousDepth = (previous - goal):Dot(forward)
@@ -2874,7 +2896,7 @@ local function GKSnapshot(char, root, hum)
     end
     if not ownGoalsOff then
         local okCross, p, t = pcall(GKM.Prediction.GetGoalCrossing, current, world, context.goal,
-            timestamp, GKM.Prediction.Constants.GoalCrossingMaximumPredictionSeconds)
+            timestamp, GKPredictionHorizon())
         if okCross then
             position, crossingTime = p, t
         end
@@ -3062,13 +3084,13 @@ local function GKReceiveBox(f, plan, airborne)
     if plan.kind == "JUMP" then
         return GKPaddedBox(GKM.Hitboxes.AirReceive, f.radius * 2)
     end
-    local padding = math.max(GKM.Contacts.Constants.ContactPadding or GKCfg.contactPaddingFloor, f.radius * 2)
+    local padding = math.max(GKContactPadding(), f.radius * 2)
     return GKPaddedBox(GKM.Hitboxes.AirReceive, padding)
 end
 
 local function GKDiveBounds(f, plan)
     local box = GKM.Hitboxes.AirReceive
-    local padding = GKM.Contacts.Constants.ContactPadding or GKCfg.contactPaddingFloor
+    local padding = GKContactPadding()
     if not box or not GKVec(box.Size) or box.Size.X <= 0 or box.Size.Y <= 0 or box.Size.Z <= 0
         or typeof(box.CFrameOffset) ~= "CFrame" or not GKVec(box.CFrameOffset.Position)
         or typeof(plan.origin) ~= "CFrame" or not GKVec(plan.origin.Position)
